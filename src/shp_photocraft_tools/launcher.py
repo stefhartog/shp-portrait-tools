@@ -81,7 +81,27 @@ def read_config(path):
     exiftool = config.get("exiftool")
     if exiftool is not None and (not isinstance(exiftool, str) or not Path(exiftool).is_file()):
         raise LaunchError(f"Configured ExifTool does not exist: {exiftool}")
+    pc = config.get("photocraft")
+    if pc is not None:
+        keys = {"port", "token_file", "exchange", "read_root", "executable", "editor_config"}
+        if (not isinstance(pc, dict) or set(pc) != keys
+                or type(pc["port"]) is not int or not 1024 <= pc["port"] <= 65535
+                or any(not isinstance(pc[k], str) or not Path(pc[k]).is_absolute()
+                       for k in keys - {"port"})):
+            raise LaunchError("'photocraft' requires port and absolute token_file, exchange, read_root, executable and editor_config paths")
     return config
+
+
+def apply_photocraft_env(config):
+    """Apply configured defaults without overriding explicit process environment."""
+    pc = config.get("photocraft")
+    if sys.platform != "win32" or pc is None:
+        return
+    names = {"port": "SHP_PC_PORT", "token_file": "SHP_PC_TOKEN_FILE",
+             "exchange": "SHP_PC_EXCHANGE", "read_root": "SHP_PC_READ_ROOT",
+             "executable": "PHOTOCRAFT_BIN", "editor_config": "PHOTOCRAFT_CONFIG_DIR"}
+    for key, name in names.items():
+        os.environ.setdefault(name, str(pc[key]))
 
 
 def set_startup(path, name, enabled):
