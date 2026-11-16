@@ -335,6 +335,13 @@ Open the document in that controlled window; Get Image and Send Layers do not at
 to the ordinary already-running editor. If connection fails, the button reports
 the error. A running editor is never stopped by this action.
 
+The optional **PhotoCraft for Skin Tools** desktop shortcut can start this
+controlled editor independently of Tools. Its windowless helper reads the saved
+launcher settings, checks the private directory's ACLs, and reuses an authenticated
+controlled window instead of starting another. It does not connect an ordinary
+PhotoCraft window or reveal the token. Its user-local helper is separate from the
+repository and the normal PhotoCraft shortcuts.
+
 For a first isolated setup, run the following in PowerShell from this checkout. It
 creates a **new** private directory, refusing to alter an existing directory or token.
 The ACL grants the current Windows user access and is inherited by the token and
