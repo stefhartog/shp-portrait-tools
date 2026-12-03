@@ -414,6 +414,17 @@ end-to-end result or a promise about later PhotoCraft versions:
   arbitrary-folder save-back or reaches an existing ordinary editor instance without
   checking the actual PhotoCraft launch and save behavior.
 
+For Lightroom Classic, a disposable Windows PhotoCraft 0.23.1 test confirmed that an
+external TIFF can be opened as the controlled instance's startup file, but `app.open`
+rejects another TIFF outside the exchange. A subsequent CLI launch with the same
+isolated settings started a separate process instead of forwarding it to that controlled
+instance. Automation `ui.menu.invoke` also rejects `file.save` as an ambient filesystem
+operation. No Lightroom launcher is provided: copying a TIFF to the exchange would not
+save changes to Lightroom's original export. A safe handoff needs PhotoCraft to support
+authenticated, explicitly authorized exact-file open and save in the existing
+controlled instance (or an equivalent trusted forwarding mechanism). Exact-path TIFF
+save-back, color/bit-depth preservation, and layer persistence remain unverified.
+
 Source references: PhotoCraft v0.23.1
 [`main.rs`](https://github.com/storytold/photocraft/blob/v0.23.1/apps/photocraft/src/main.rs),
 [`launch_args.rs`](https://github.com/storytold/photocraft/blob/v0.23.1/apps/photocraft/src/launch_args.rs),
