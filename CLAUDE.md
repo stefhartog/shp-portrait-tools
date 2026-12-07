@@ -157,4 +157,4 @@ launcher.py ─► supervisor.py (port 18760: status page at /, health/status/co
 `plugins/photoshop/` is a UXP plugin (`main.js`, `protocol.js`, `profile_store.js`, `manifest.json`) that
 talks to the Skin Tools service at `http://localhost:18765` (the manifest's network domain must match `BASE` in
 `main.js`; the Node test asserts this). Packaged `.ccx` builds are tracked under
-`plugins/photoshop/releases/<version>/`.
+`plugins/releases/<version>/`, outside the plugin folder so a package never contains older packages.

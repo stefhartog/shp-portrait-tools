@@ -174,4 +174,4 @@ if (-not $NoLaunch) {
     Step "Starting SHP Portrait Tools"
     Start-Process -FilePath $pythonw -ArgumentList @("-m", "shp_portrait_tools.launcher", "--config", "`"$configPath`"") -WorkingDirectory $InstallDir
 }
-Write-Host "Photoshop users: install the connector from plugins\photoshop\releases and pair it in Settings & Info."
+Write-Host "Photoshop users: install the connector from plugins\releases and pair it in Settings & Info."

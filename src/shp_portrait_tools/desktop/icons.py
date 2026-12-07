@@ -30,6 +30,22 @@ def icon_image(*, tray=False, size=256):
     return canvas.resize((size, size), Image.Resampling.LANCZOS)
 
 
+PANEL_ICONS = {"light": True, "dark": False}  # file -> tray variant; light.png is shown on Photoshop's dark themes
+
+
+def panel_icon_images():
+    """The Skin Tools Connector panel icons (plugins/photoshop/icons): the app icon at 23 and 46 px, the pale tray
+    variant for Photoshop's dark themes and the coloured one for its light themes, as AI Fill's connector does."""
+    return {f"{name}{suffix}.png": icon_image(tray=tray, size=size)
+            for name, tray in PANEL_ICONS.items() for suffix, size in (("", 23), ("@2x", 46))}
+
+
+def write_panel_icons(folder):
+    folder = Path(folder)
+    for name, image in panel_icon_images().items():
+        image.save(folder / name, optimize=True)
+
+
 def write_icon(path):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

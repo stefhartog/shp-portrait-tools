@@ -218,6 +218,21 @@ class ShortcutInstallerTests(unittest.TestCase):
 
 
 class IconTests(unittest.TestCase):
+    def test_photoshop_panel_icons_are_the_app_icon_at_both_scales(self):
+        import json
+        from PIL import Image
+        from shp_portrait_tools.desktop.icons import panel_icon_images
+
+        plugin = Path(__file__).resolve().parent.parent / "plugins" / "photoshop"
+        for name, expected in panel_icon_images().items():
+            with Image.open(plugin / "icons" / name) as stored:
+                self.assertEqual(stored.size, expected.size, name)
+                self.assertEqual(list(stored.convert("RGBA").getdata()), list(expected.getdata()), name)
+        manifest = json.loads((plugin / "manifest.json").read_text(encoding="utf-8"))
+        for icons in (manifest["icons"], manifest["entrypoints"][0]["icons"]):
+            self.assertEqual({icon["path"] for icon in icons}, {"icons/light.png", "icons/dark.png"})
+            self.assertTrue(all(icon["scale"] == [1, 2] and icon["width"] == 23 for icon in icons))
+
     def test_native_images_match_launcher_and_grayscale_svg_artwork(self):
         import xml.etree.ElementTree as ET
         from shp_portrait_tools.desktop.icons import icon_image

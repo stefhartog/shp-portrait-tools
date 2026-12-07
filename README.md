@@ -67,7 +67,7 @@ The **Windows Photoshop 28.0 preview** is for Skin Tools. It pairs locally, read
 opaque RGB 8/16-bit documents with the exact source ICC profile, and returns editable
 layer stacks, including native Hue Color Lookup. Full fidelity and group masks still
 need validation. See [Photoshop setup and limitations](docs/photoshop.md) and the
-[connector 0.1.14 CCX](plugins/photoshop/releases/0.1.14/shp.skin-tools.connector_PS.ccx).
+[connector 0.1.15 CCX](plugins/releases/0.1.15/shp.skin-tools.connector_PS.ccx).
 
 ### PhotoCraft connection
 

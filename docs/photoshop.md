@@ -121,10 +121,13 @@ restart Photoshop.
 
 ## Development setup and pairing
 
-This checkout has connector 0.1.14 source (matching the packaged CCX below). Adobe UXP Developer Tool
-(UDT) was not discovered in the checked Adobe installation locations. The official
-CLI service can package without loading into Photoshop. Package or manifest
-validation alone does not establish rendering fidelity.
+This checkout has connector 0.1.15 source: 0.1.14 with new panel icons. They are the app icon (rounded frame,
+corner brackets, half-filled circle) rendered by `desktop/icons.write_panel_icons()` at 23 and 46 px: `light*.png`
+(pale tray variant) for Photoshop's dark themes and `dark*.png` (coloured) for its light themes, as AI Fill's
+connector does, with `"scale": [1, 2]` in both icon lists so the icon also shows at 200% display scaling (with `[1]`
+only, Photoshop at scale 2 finds no icon and shows none). `test_windows_host.IconTests` keeps the files in step. The packaged 0.1.15 CCX is linked below. Adobe UXP Developer Tool (UDT) is installed on the Windows machine: package with the ••• menu on
+the plugin > **Package**, writing the `.ccx` outside the plugin folder so a package never contains older
+packages. Package or manifest validation alone does not establish rendering fidelity.
 
 1. Install/open Adobe **UXP Developer Tool** through Adobe's supported workflow.
    If Photoshop/UDT requests developer-mode or connection consent, decide and
@@ -284,11 +287,13 @@ restarts; hide/reopen behavior; and real 24-40 MP memory/time.
 
 ## Packaging and non-developer installation
 
-Download the [Photoshop connector 0.1.14 CCX](../plugins/photoshop/releases/0.1.14/shp.skin-tools.connector_PS.ccx)
+Download the [Photoshop connector 0.1.15 CCX](../plugins/releases/0.1.15/shp.skin-tools.connector_PS.ccx)
 from the repository (use **Download raw file** on GitHub), or use the same file
 from a clone. Its SHA-256 is
-`9252b70b6088b84bdf4367c6dbd78fcada75c89a835233dfd8b758bdb185e89e`.
-The official Adobe CLI validated the package for Photoshop 28.0.
+`6169763457e460fe8544df76d6205e706d9871aad247ae6adf0a9dfdf40a70c1`.
+It was packaged with UXP Developer Tool and installed on the Windows machine, where the panel icon shows at 200%
+display scaling. Its files match the 0.1.15 source; the packager only writes the single `host` entry as an object
+instead of a one-item list, as it did for 0.1.14 (which the official Adobe CLI validated for Photoshop 28.0).
 
 On a system with Photoshop 28.0 or later, open the `.ccx` with **Creative Cloud
 Desktop** and approve the installation prompts. UXP Developer Tool is not
@@ -296,7 +301,7 @@ required. Open the **Skin Tools Connector** panel in Photoshop, then follow the
 pairing instructions above with Tools running on the same machine.
 
 For each connector release, commit the Adobe-generated
-`shp.skin-tools.connector_PS.ccx` under `plugins/photoshop/releases/<manifest-version>/`
+`shp.skin-tools.connector_PS.ccx` under `plugins/releases/<manifest-version>/` (outside the plugin folder)
 alongside the corresponding source, and update the link and SHA-256 here.
 The source ZIP is not an installer; do not rename a ZIP to CCX.
 
