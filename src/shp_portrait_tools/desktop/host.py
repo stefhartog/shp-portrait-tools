@@ -49,11 +49,15 @@ class Picker:
         return paths[0] if paths else None
 
 
+ZOOM_LEVELS = (0.8, 0.9, 1.0, 1.1, 1.25)  # the window's page zoom (Settings & Info > interface size)
+
+
 class PickerApi:
     """The only calls the page can make through pywebview's JS bridge (`window.pywebview.api`).
 
     pywebview exposes this object's public methods; the host reference is private so nothing else is
-    reachable from JavaScript. Each call returns a path, a list of paths, or null when cancelled.
+    reachable from JavaScript. The pickers return a path, a list of paths, or null when cancelled; get_zoom/set_zoom
+    read and change the window's saved interface size (one of ZOOM_LEVELS).
     """
 
     def __init__(self, host):
@@ -67,6 +71,12 @@ class PickerApi:
 
     def pick_folder(self):
         return self._host.pick("folder")
+
+    def get_zoom(self):
+        return {"zoom": self._host.zoom, "levels": list(ZOOM_LEVELS)}
+
+    def set_zoom(self, level):
+        return self._host.set_zoom(level)
 
 
 class DesktopHost:
@@ -93,6 +103,7 @@ class DesktopHost:
         self.external_lines = external_lines({})
         self.geometry = {}
         self.geometry_timer = None
+        self.zoom = 1.0                # page zoom, saved with the geometry in window.json
         self.window_state = "normal"  # normal | maximized | minimized, from the window's state events
         self.last_notice = None
         self.quit_signature = None
@@ -120,6 +131,10 @@ class DesktopHost:
 
     def spawn_detached(self, command, log):
         raise NotImplementedError
+
+    def apply_zoom(self, factor):
+        """Set the web view's zoom factor now (any thread); the platform host also re-applies self.zoom after each
+        page load, since the engines keep zoom per site."""
 
     # Page address -----------------------------------------------------------------------------
 
@@ -160,6 +175,11 @@ class DesktopHost:
         path = self.data / "window.json"
         try:
             geometry = json.loads(path.read_text())
+            zoom = geometry.pop("zoom", 1.0) if isinstance(geometry, dict) else 1.0
+            if type(zoom) in (int, float) and zoom in ZOOM_LEVELS:
+                self.zoom = float(zoom)
+            else:
+                print(f"Ignoring invalid saved zoom {zoom!r} in {path}", file=sys.stderr, flush=True)
             if (not isinstance(geometry, dict)
                     or any(type(geometry.get(key)) is not int or geometry[key] <= 0 for key in ("width", "height"))
                     or any(key in geometry and type(geometry[key]) is not int for key in ("x", "y"))
@@ -212,7 +232,8 @@ class DesktopHost:
         path = self.data / "window.json"
         temporary = path.with_suffix(".tmp")
         try:
-            temporary.write_text(json.dumps(self.geometry) + "\n")
+            saved = {**self.geometry, "zoom": self.zoom} if self.zoom != 1.0 else self.geometry
+            temporary.write_text(json.dumps(saved) + "\n")
             temporary.replace(path)
         except OSError as error:
             self.message(f"Could not save window size: {error}")
@@ -246,6 +267,22 @@ class DesktopHost:
             return
         self.hooked = True
         self.window.load_url(self.base + "/")
+
+    def set_zoom(self, level):
+        """Change and save the interface size from the page; returns the level in force."""
+        try:
+            level = float(level)
+        except (TypeError, ValueError):
+            return self.zoom
+        if level not in ZOOM_LEVELS or self.quitting:
+            return self.zoom
+        self.zoom = level
+        try:
+            self.apply_zoom(level)
+        except Exception as error:
+            self.message(f"Could not change the interface size: {error}")
+        self.save_geometry()
+        return self.zoom
 
     def pick(self, kind):
         """Run one native picker for the page; tray actions wait while it is open."""

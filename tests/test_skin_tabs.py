@@ -203,6 +203,40 @@ assert.match(nodes.maskMethodHint.textContent, /next Get Image or batch/);
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('<option value="standard">Standard</option><option value="proposed">', HTML)
 
+    def test_interface_size_shows_only_with_the_desktop_bridge(self):
+        code = "function desktopApi(method) {" + HTML.split("function desktopApi(method) {", 1)[1].split(
+            "window.addEventListener('pywebviewready', initZoom);", 1)[0]
+        script = r"""
+const assert = require('node:assert/strict');
+const option = () => ({value:'', textContent:''});
+const document = {createElement: option};
+const nodes = {zoomRow:{hidden:true}, zoomHint:{textContent:'browser'},
+  zoomSelect:{value:'', options:[], replaceChildren(...o){ this.options = o; }}};
+const $ = id => nodes[id];
+let status = null; const setStatus = (text, error) => { status = [text, error]; };
+var window = {top:{}};
+""" + code + r"""
+(async () => {
+  await initZoom();
+  assert.equal(nodes.zoomRow.hidden, true, 'no bridge: the row stays hidden');
+  assert.equal(nodes.zoomHint.textContent, 'browser');
+  const calls = [];
+  window.top.pywebview = {api:{get_zoom: async () => ({zoom:0.9, levels:[0.8, 0.9, 1, 1.1, 1.25]}),
+                               set_zoom: async level => { calls.push(level); return level; }}};
+  await initZoom();
+  assert.equal(nodes.zoomRow.hidden, false);
+  assert.deepEqual(nodes.zoomSelect.options.map(o => o.textContent), ['80%', '90%', '100%', '110%', '125%']);
+  assert.equal(nodes.zoomSelect.value, '0.9');
+  nodes.zoomSelect.value = '1.1';
+  await nodes.zoomSelect.onchange();
+  assert.deepEqual(calls, [1.1]);
+  assert.equal(nodes.zoomSelect.value, '1.1');
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+        result = subprocess.run([shutil.which("node"), "-"], input=script, text=True, capture_output=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('id="zoomSelect"', HTML.split('<section id="settingsView"', 1)[1].split('<div id="app"', 1)[0])
+
     def test_markup_has_one_tab_per_view_and_settings_live_in_the_page(self):
         self.assertEqual(re.findall(r'role="tab" aria-selected="[^"]+" data-view="([^"]+)"', HTML),
                          ["mask", "frequency", "dnb", "combine", "settings"])

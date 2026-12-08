@@ -144,6 +144,7 @@ def install_page_class(host):
             super().__init__(profile, parent.webview)
             self.featurePermissionRequested.connect(self.onFeaturePermissionRequested)
             self.permissionRequested.connect(self.deny_permission)
+            self.loadFinished.connect(lambda ok: self.setZoomFactor(host.zoom))  # Chromium keeps zoom per site
             script = QWebEngineScript()
             script.setName("shp-tools-flags")
             script.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
@@ -205,6 +206,13 @@ class Host(DesktopHost):
     def own_identity(self):
         from ..shared.owned_process import process_identity
         return os.getpid(), process_identity(os.getpid())[1]
+
+    def apply_zoom(self, factor):
+        def change():
+            native = self.native()
+            if native is not None:
+                native.webview.page().setZoomFactor(factor)
+        self.invoker.later(change)
 
     def process_alive(self, pid, created):
         from ..shared.owned_process import process_identity

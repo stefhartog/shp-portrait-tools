@@ -129,7 +129,7 @@ class DesktopHostTests(unittest.TestCase):
         self.assertEqual(host.spawned, [])
         self.assertFalse(host.quitting)
 
-    def test_picker_api_exposes_only_pickers_and_blocks_while_a_dialog_is_open(self):
+    def test_picker_api_exposes_only_pickers_and_zoom_and_blocks_while_a_dialog_is_open(self):
         host = self.host
         picks = {"image": Path("C:/a.png"), "images": [Path("C:/a.png"), Path("C:/b.png")], "folder": Path("C:/dir")}
         seen = []
@@ -150,7 +150,7 @@ class DesktopHostTests(unittest.TestCase):
         host.picker_factory = Fake
         api = PickerApi(host)
         self.assertEqual(sorted(name for name in dir(api) if not name.startswith("_")),
-                         ["pick_folder", "pick_image", "pick_images"])
+                         ["get_zoom", "pick_folder", "pick_image", "pick_images", "set_zoom"])
         self.assertEqual(api.pick_image(), str(picks["image"]))
         self.assertEqual(api.pick_images(), [str(path) for path in picks["images"]])
         self.assertEqual(api.pick_folder(), str(picks["folder"]))
@@ -222,6 +222,35 @@ const window = {get top(){ return top; }, prompt: request => (prompts.push(reque
         fresh.load_geometry()
         self.assertEqual(fresh.window_state, "maximized")
         self.assertEqual((fresh.geometry["width"], fresh.geometry["x"]), (1200, 40))
+
+    def test_interface_zoom_is_validated_applied_and_saved_with_the_geometry(self):
+        host = self.host
+        host.window = Mock(width=1200, height=800, x=40, y=30)
+        host.apply_zoom = Mock()
+        api = PickerApi(host)
+        self.assertEqual(api.get_zoom(), {"zoom": 1.0, "levels": [0.8, 0.9, 1.0, 1.1, 1.25]})
+        host.save_geometry()
+        self.assertNotIn("zoom", json.loads((host.data / "window.json").read_text()))  # 100% is not written
+        self.assertEqual(api.set_zoom(0.9), 0.9)
+        host.apply_zoom.assert_called_once_with(0.9)
+        self.assertEqual(json.loads((host.data / "window.json").read_text())["zoom"], 0.9)
+        for bad in (0.5, "big", None, 2):
+            self.assertEqual(api.set_zoom(bad), 0.9)
+        self.assertEqual(host.apply_zoom.call_count, 1)
+        fresh = FakeHost(host.data)
+        fresh.load_geometry()
+        self.assertEqual((fresh.zoom, fresh.geometry["width"]), (0.9, 1200))
+        self.assertNotIn("zoom", fresh.geometry)
+        # A bad saved zoom is ignored without losing the window size.
+        (host.data / "window.json").write_text(json.dumps({"width": 900, "height": 700, "zoom": 3}))
+        fresh = FakeHost(host.data)
+        fresh.load_geometry()
+        self.assertEqual((fresh.zoom, fresh.geometry["width"]), (1.0, 900))
+        # A failing engine call is reported, and the level is still kept.
+        host.apply_zoom.side_effect = RuntimeError("gone")
+        host.message = Mock()
+        self.assertEqual(api.set_zoom(1.1), 1.1)
+        host.message.assert_called_once()
 
     def test_show_never_unmaximizes_and_undoes_only_a_minimize(self):
         host = self.host

@@ -142,6 +142,16 @@ still opens on Skin Mask and a standalone page on its saved default mode. Older 
 shell tabs, iframes, `shp-tools-*` messages or the proxy are history. Linux runs this through the Qt host
 (see "Linux Qt desktop host" above).
 
+## Interface size (2026-12-08)
+
+Settings & Info > Appearance > interface size (80/90/100/110/125%) zooms the whole desktop window natively
+(WebView2 `ZoomFactor` on Windows, `QWebEnginePage.setZoomFactor` on Linux) through `PickerApi.get_zoom`/`set_zoom`
+(`host.ZOOM_LEVELS`; anything else is refused). The level is saved as `zoom` in `window.json` next to the geometry
+(left out at 100%; an invalid saved value is ignored without losing the window size) and re-applied after every page
+load, because both engines keep zoom per site (status page and Skin Tools page are different ports). A plain browser
+tab has no bridge: the row stays hidden and a hint points to Ctrl + minus/plus. Covered by `test_desktop_host`
+(`test_interface_zoom_...`) and `test_skin_tabs` (Node).
+
 ## File pickers through pywebview's JS API (2026-11-21)
 
 Local Open and the batch source now call `window.top.pywebview.api.pick_image()`, `pick_images()` and

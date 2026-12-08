@@ -209,7 +209,8 @@ Code:
   frame and `__shpNativeFileDialog` for the worker origin; navigation allowed only to the two origins and their
   `blob:` URLs), `MessageBox` for `alert`/`confirm`, the pystray menu built from the shared model, named
   mutex/event single instance, and the process-identity helpers for restart.
-- File pickers: pywebview `js_api` `PickerApi` (`pick_image`, `pick_images`, `pick_folder`); the page calls
+- File pickers: pywebview `js_api` `PickerApi` (`pick_image`, `pick_images`, `pick_folder`; plus `get_zoom`/`set_zoom`,
+  the interface size applied as WebView2 `ZoomFactor` after each navigation); the page calls
   `window.top.pywebview.api` and asks Folder-or-Images in its own `#batchSourceDialog`. The host no longer
   answers `prompt('SHP_OPEN_*')` (those return cancelled).
 - `shared/windows_process.py` — identity `(pid, creation FILETIME)`; each supervised service is spawned

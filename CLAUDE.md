@@ -110,7 +110,8 @@ launcher.py ─► supervisor.py (port 18760: status page at /, health/status/co
   status page again when Skin Tools stops or restarts (`follow_worker`). Platform hosts subclass it and add only
   dialogs/pickers, webview hooks, the tray widget and process helpers (`own_identity`, `process_alive`,
   `spawn_detached`). Covered by `tests/test_desktop_host.py` with a fake platform.
-  File pickers: `PickerApi` (only `pick_image`/`pick_images`/`pick_folder`) is the window's pywebview `js_api`;
+  File pickers: `PickerApi` (only `pick_image`/`pick_images`/`pick_folder`, plus `get_zoom`/`set_zoom` for Settings &
+  Info > interface size, saved as `zoom` in `window.json`) is the window's pywebview `js_api`;
   the Skin Tools page reaches it as `window.top.pywebview.api` and asks Folder-or-Images
   in its own `#batchSourceDialog`. Without the bridge (a plain browser; no host answers it now) the page falls back to the old
   `prompt('SHP_OPEN_*')` protocol. The Windows host no longer bridges prompts; its WebView2 dialog hook only

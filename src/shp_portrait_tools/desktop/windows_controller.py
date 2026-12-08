@@ -126,6 +126,7 @@ class Host(DesktopHost):
             core.PermissionRequested += self.on_permission
             core.NewWindowRequested += self.on_new_window
             form.webview.NavigationStarting += self.on_navigation
+            form.webview.NavigationCompleted += self.on_navigation_completed
             # Navigate only once the document-created script is registered so the first page already has the flags.
             core.AddScriptToExecuteOnDocumentCreatedAsync(
                 "if (window === window.top) window.__shpOwnedDesktop = true;"
@@ -133,6 +134,20 @@ class Host(DesktopHost):
             ).ContinueWith(Action[Task](loaded_script))
 
         form.Invoke(Func[Type](attach))
+
+    def on_navigation_completed(self, sender, args):
+        # WebView2 keeps zoom per site, so the status page and the Skin Tools page (another port) both get it here.
+        if sender.ZoomFactor != self.zoom:
+            sender.ZoomFactor = self.zoom
+
+    def apply_zoom(self, factor):
+        from System import Func, Type
+        form = self.window.native
+
+        def change():
+            form.webview.ZoomFactor = factor
+
+        form.Invoke(Func[Type](change))
 
     def on_permission(self, sender, args):
         args.State = 2  # Deny

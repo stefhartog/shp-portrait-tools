@@ -184,7 +184,10 @@
 </header>
 <section id="settingsView" class="settings-page" role="tabpanel" aria-labelledby="tab-settings" hidden>
   <h1>Settings &amp; Info</h1>
-  <section class="settings-card"><h2>Appearance</h2><div id="themeSettings"></div></section>
+  <section class="settings-card"><h2>Appearance</h2><div id="themeSettings"></div>
+    <div class="row" id="zoomRow" hidden><label for="zoomSelect">interface size</label><select id="zoomSelect"></select></div>
+    <p class="hint" id="zoomHint">In a browser tab, use Ctrl + minus and Ctrl + plus to change the interface size.</p>
+  </section>
   <section class="settings-card"><h2>Processing and transfer</h2>
     <div id="generalSettingsContent">
       <details id="g-editor" open>
@@ -1698,6 +1701,38 @@ async function pcSend(layers=false) {
   setBusy(false);
 }
 $('pcGet').onclick = pcGet; $('pcSend').onclick = ()=>pcSend(); $('pcSendLayers').onclick=()=>pcSend(true);
+// Interface size (Settings & Info). The desktop window zooms the whole page natively and remembers the level in
+// window.json; a plain browser tab has no bridge, so the row stays hidden and the hint points to browser zoom.
+function desktopApi(method) {
+  try {
+    const api = window.top && window.top.pywebview && window.top.pywebview.api;
+    return api && typeof api[method] === 'function' ? api : null;
+  } catch (e) { return null; }
+}
+async function initZoom() {
+  const api = desktopApi('get_zoom');
+  if (!api) return;
+  try {
+    const {zoom, levels} = await api.get_zoom();
+    $('zoomSelect').replaceChildren(...levels.map(level => {
+      const option = document.createElement('option');
+      option.value = String(level);
+      option.textContent = `${Math.round(level * 100)}%`;
+      return option;
+    }));
+    $('zoomSelect').value = String(zoom);
+    $('zoomRow').hidden = false;
+    $('zoomHint').textContent = 'Scales the whole window; kept after a restart.';
+  } catch (e) { /* bridge not ready or gone: leave the browser hint */ }
+}
+$('zoomSelect').onchange = async () => {
+  const api = desktopApi('set_zoom');
+  if (!api) return;
+  try { $('zoomSelect').value = String(await api.set_zoom(Number($('zoomSelect').value))); }
+  catch (e) { setStatus(e.message, true); }
+};
+window.addEventListener('pywebviewready', initZoom);
+initZoom();
 // Skin mask method (Settings & Info). The mask is built when a photo is loaded, so a change applies from the next
 // Get Image or batch. "Proposed" needs the optional add-on and its models; the server falls back to Standard.
 function syncMaskMethod(global) {
