@@ -268,6 +268,30 @@ class IconTests(unittest.TestCase):
                                      icon_image(ink="black", size=size).tobytes())
 
     @unittest.skipUnless(sys.platform == "win32", "Windows only")
+    def test_host_refreshes_only_an_existing_outdated_shortcut_icon(self):
+        from unittest.mock import patch
+        from shp_portrait_tools.desktop import windows_controller as W
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "config").mkdir()
+            native = root / "native.ico"
+            native.write_bytes(b"new logo")
+            host = W.Host("http://127.0.0.1:18760/", root / "data", "pythonw.exe", str(root / "config" / "launcher.json"),
+                          dialogs=object())
+            shortcut = root / "config" / W.ICON_NAME
+            with patch.object(W.ctypes.windll.shell32, "SHChangeNotify") as notify:
+                self.assertFalse(host.refresh_shortcut_icon(native))   # no installed shortcut icon: nothing created
+                self.assertFalse(shortcut.exists())
+                shortcut.write_bytes(b"old logo")
+                self.assertTrue(host.refresh_shortcut_icon(native))
+                self.assertEqual(shortcut.read_bytes(), b"new logo")
+                self.assertFalse(host.refresh_shortcut_icon(native))   # already current
+                self.assertEqual(notify.call_count, 1)
+            self.assertFalse(W.Host("http://127.0.0.1:18760/", root / "data", dialogs=object())
+                             .refresh_shortcut_icon(native))
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows only")
     def test_winforms_can_decode_native_icon(self):
         import clr
         clr.AddReference("System.Drawing")

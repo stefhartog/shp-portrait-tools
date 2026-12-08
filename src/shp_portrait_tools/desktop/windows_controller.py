@@ -23,6 +23,8 @@ WEBVIEW2_CLIENT = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 MB_OK, MB_OKCANCEL, MB_YESNO = 0, 1, 4
 MB_ICONERROR, MB_ICONWARNING, MB_DEFBUTTON2, MB_SETFOREGROUND = 0x10, 0x30, 0x100, 0x10000
 IDYES = 6
+ICON_NAME = "shp-photocraft-tools.ico"  # in the webview data folder (window) and beside launcher.json (shortcut)
+SHCNE_ASSOCCHANGED, SHCNF_IDLIST = 0x08000000, 0
 
 
 def webview2_version():
@@ -70,8 +72,32 @@ def tray_image():
 class Host(DesktopHost):
     def __init__(self, url, data, launcher_python=None, launcher_config=None, dialogs=None, picker_factory=None):
         super().__init__(url, data, launcher_python, launcher_config)
+        self.launcher_config = Path(launcher_config) if launcher_config else None
         self.dialogs = dialogs or Dialogs(self.owner_handle)
         self.picker_factory = picker_factory or Picker
+
+    def refresh_shortcut_icon(self, native_icon):
+        """Bring the Start menu shortcut's icon (written by the installer beside launcher.json; the taskbar shows it
+        too) up to date with the icon just drawn, so a new logo or a theme change reaches it at the next start.
+        Only an existing file is replaced; returns True when it changed."""
+        if self.launcher_config is None:
+            return False
+        target = self.launcher_config.parent / ICON_NAME
+        try:
+            new = native_icon.read_bytes()
+            if not target.is_file() or target.read_bytes() == new:
+                return False
+            temporary = target.with_suffix(".tmp")
+            temporary.write_bytes(new)
+            temporary.replace(target)
+        except OSError as error:
+            print(f"Could not refresh the shortcut icon {target}: {error}", flush=True)
+            return False
+        try:  # ask Explorer to drop its cached copy
+            ctypes.windll.shell32.SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None)
+        except (AttributeError, OSError):
+            pass
+        return True
 
     # Platform hooks ---------------------------------------------------------------------------
 
@@ -235,8 +261,9 @@ class Host(DesktopHost):
             return 0
         self.data.mkdir(parents=True, exist_ok=True)
         self.resolve_page()
-        native_icon = self.data / "shp-photocraft-tools.ico"
+        native_icon = self.data / ICON_NAME
         write_icon(native_icon)
+        self.refresh_shortcut_icon(native_icon)
         self.create_window()
         self.create_tray()
         for target in (self.connection.heartbeat, self.monitor, self.listen_for_second_launch):

@@ -23,7 +23,8 @@ by the tests). Target `<repo>\.venv\Scripts\pythonw.exe`, arguments `-m shp_port
 --config %APPDATA%\shp-portrait-tools\launcher.json`, start in `<repo>`, icon drawn from
 the logo artwork (`desktop/icons.py`, `portrait-icon.svg`) into `shp-photocraft-tools.ico` next to `launcher.json`,
 in white ink, or black when Windows uses its light system theme (`system_ink()`, read whenever the icon is written:
-at install and at each host start, which also refreshes the shortcut's icon file). Run
+at install and at each host start; the host then also replaces the shortcut's icon file beside `launcher.json`
+when it exists and differs, `refresh_shortcut_icon`, and asks Explorer to refresh its icon cache). Run
 `--init-config` first.
 
 The Windows host sets the explicit taskbar AppUserModelID `SHP.PortraitTools` before any native
