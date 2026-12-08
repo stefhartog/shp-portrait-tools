@@ -1,7 +1,10 @@
 """Download the Skin Tools models: the three ONNX files (pinned upstream URLs, SHA-256 checked) and the rtmlib
 pose weights (rtmlib's own cache). Run by the installers; safe to run again (verified files are kept).
 
-    python -m shp_portrait_tools.fetch_models [--dest DIR] [--skip-pose]
+    python -m shp_portrait_tools.fetch_models [--dest DIR] [--skip-pose] [--proposed]
+
+--proposed also downloads the optional Proposed skin-mask models (needs the proposed-mask extra and, for SAM 3, a
+Hugging Face login with the SAM 3 licence accepted) into the Hugging Face cache.
 
 The model files are not redistributed by this project; each comes from the source listed in MODELS.md.
 """
@@ -82,16 +85,56 @@ def fetch_pose(log=print):
         log(f"pose {role}: {download_checkpoint(Wholebody.MODE['balanced'][role])}")
 
 
+PROPOSED_NOTICE = """The Proposed skin mask uses three models, downloaded from Hugging Face to this computer:
+  BiRefNet (ZhengPeng7/BiRefNet, MIT licence)
+  Sapiens2 (facebook/sapiens2-seg-0.4b, Sapiens2 License: no surveillance, no biometric processing, no
+            identifying people, no inferring sensitive information; you indemnify Meta)
+  SAM 3    (facebook/sam3, SAM License, gated: accept it at https://huggingface.co/facebook/sam3 and log in
+            with `hf auth login` first; you indemnify Meta)
+By downloading them you accept these licences. They are not redistributed by SHP Portrait Tools."""
+
+
+def fetch_proposed(log=print):
+    """Download the Proposed skin-mask models into the Hugging Face cache (BiRefNet at its reviewed revision)."""
+    from huggingface_hub import snapshot_download
+    from huggingface_hub.errors import GatedRepoError, HfHubHTTPError
+
+    from .modules.skin import proposed_mask as P
+    log(PROPOSED_NOTICE)
+    downloads = (
+        (P.BIREFNET_REPO, P.BIREFNET_REV, ["*.py", "config.json", "model.safetensors"]),
+        (P.SAPIENS_REPO, None, ["config.json", "preprocessor_config.json", "model.safetensors"]),
+        (P.SAM3_REPO, None, ["*.json", "*.txt", "model.safetensors"]),
+    )
+    for repo, revision, patterns in downloads:
+        log(f"{repo}: downloading (several hundred MB to a few GB)")
+        try:
+            snapshot_download(repo, revision=revision, allow_patterns=patterns)
+        except GatedRepoError as error:
+            raise ValueError(f"{repo} is gated: accept its licence at https://huggingface.co/{repo}, run "
+                             "`hf auth login` (in this environment), then run this again") from error
+        except HfHubHTTPError as error:
+            raise ValueError(f"{repo}: download failed: {error}") from error
+        log(f"{repo}: ready")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Download and verify the Skin Tools models")
     parser.add_argument("--dest", type=Path, default=None, help="model folder (default: the Skin Tools models folder)")
     parser.add_argument("--skip-pose", action="store_true", help="do not prefetch the rtmlib pose weights")
+    parser.add_argument("--proposed", action="store_true",
+                        help="also download the optional Proposed skin-mask models (proposed-mask extra)")
     args = parser.parse_args(argv)
     dest = (args.dest or default_dest()).expanduser().resolve()
     try:
         fetch_onnx(dest)
         if not args.skip_pose:
             fetch_pose()
+        if args.proposed:
+            fetch_proposed()
+    except ImportError as error:
+        print(f"The Proposed skin mask needs the proposed-mask extra ({error}); see MODELS.md.", file=sys.stderr)
+        return 1
     except (OSError, ValueError) as error:
         print(f"Model download failed: {error}", file=sys.stderr)
         return 1

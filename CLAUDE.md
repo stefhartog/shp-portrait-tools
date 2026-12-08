@@ -133,7 +133,9 @@ launcher.py ─► supervisor.py (port 18760: status page at /, health/status/co
 - Skin Tools (`modules/skin/`): `ui_server.py` wires routes; `image_session.py` owns the published source and
   its generation; `preview_service.py` handles `/api/run`; `processing_service.py` assembles full-resolution
   results; `cache_coordinator.py` / `mask_precache.py` / `layer_cache.py` handle background preparation;
-  `transfer_service.py` + `photoshop_bridge.py` / `photocraft_bridge.py` handle Save/Send. Algorithms live in
+  `transfer_service.py` + `photoshop_bridge.py` / `photocraft_bridge.py` handle Save/Send. `proposed_mask.py` is the
+  optional Proposed skin mask (torch/transformers via the Windows-only `proposed-mask` extra; imported lazily; falls
+  back to the standard mask; see MODELS.md). Algorithms live in
   `skin_mask.py`, `frequency_separation.py`, `skintone.py`, `directional_blur.py`, `dodge_burn.py`;
   optional CUDA D&B in `cuda_bands.py` + `dnb_cuda.cu` (NVRTC, falls back to CPU).
 - Scale **S** (pixels per 63 mm) is estimated per subject (`estimate_body_scale.py`, `estimate_scale.py`)

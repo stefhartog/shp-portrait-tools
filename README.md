@@ -134,6 +134,11 @@ Options (a specific release, another folder, no launch at the end, and on Window
 at the top of [install.ps1](install.ps1) and [install.sh](install.sh). The installer never replaces an existing
 shortcut or launcher file it did not write; it says so and leaves it.
 
+Optional on Windows: `-ProposedMask` adds an alternative skin mask (BiRefNet + Sapiens2 + SAM 3) that handles lace,
+swimsuits, stockings, turned heads and tattoos better. It needs about 12 GB more disk, about 5 GB of GPU memory, a
+Hugging Face login for the gated SAM 3, and accepting two Meta licences; see
+[MODELS.md](MODELS.md#optional-proposed-skin-mask-birefnet--sapiens2--sam-3-windows).
+
 Still manual: the NVIDIA driver, and for Photoshop the connector `.ccx` plus pairing
 ([Photoshop setup](docs/photoshop.md)).
 

@@ -179,6 +179,30 @@ assert.equal($('scaleAutoValue').hidden, true);
         self.assertNotIn('id="landmarkOpen"', HTML)
         self.assertIn('<input type="hidden" id="S">', HTML)
 
+    def test_mask_method_select_follows_availability(self):
+        code = "function syncMaskMethod(global) {" + HTML.split("function syncMaskMethod(global) {", 1)[1].split(
+            "$('maskMethodSelect').onchange", 1)[0]
+        script = r"""
+const assert = require('node:assert/strict');
+const proposed = {disabled:false}, nodes = {maskMethodSelect:{value:'', querySelector: () => proposed},
+  maskMethodHint:{textContent:''}};
+const $ = id => nodes[id];
+""" + code + r"""
+syncMaskMethod({proposed_mask:{available:false, reason:'add-on missing'}});
+assert.equal(nodes.maskMethodSelect.value, 'standard');
+assert.equal(proposed.disabled, true);
+assert.equal(nodes.maskMethodHint.textContent, 'add-on missing');
+syncMaskMethod({skin_mask_method:'proposed', proposed_mask:{available:false, reason:'models missing'}});
+assert.equal(proposed.disabled, false, 'a saved choice stays selectable');
+assert.match(nodes.maskMethodHint.textContent, /standard mask is used\. models missing/);
+syncMaskMethod({skin_mask_method:'proposed', proposed_mask:{available:true, reason:''}});
+assert.equal(nodes.maskMethodSelect.value, 'proposed');
+assert.match(nodes.maskMethodHint.textContent, /next Get Image or batch/);
+"""
+        result = subprocess.run([shutil.which("node"), "-"], input=script, text=True, capture_output=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('<option value="standard">Standard</option><option value="proposed">', HTML)
+
     def test_markup_has_one_tab_per_view_and_settings_live_in_the_page(self):
         self.assertEqual(re.findall(r'role="tab" aria-selected="[^"]+" data-view="([^"]+)"', HTML),
                          ["mask", "frequency", "dnb", "combine", "settings"])

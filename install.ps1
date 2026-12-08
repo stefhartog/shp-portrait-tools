@@ -15,6 +15,10 @@ Run it again to update to the newest release. It:
   5. downloads and verifies the models (see MODELS.md; they are not redistributed by this project);
   6. writes launcher.json if there is none, adds a Start Menu shortcut (never replacing an existing one) and starts Tools.
 Settings, presets and models live in %LOCALAPPDATA% / %APPDATA%\shp-portrait-tools and survive updates.
+
+-ProposedMask also installs the optional Proposed skin mask (PyTorch, about 3-4 GB, plus BiRefNet, Sapiens2 and SAM 3
+from Hugging Face, about 9 GB; Meta licences, see MODELS.md). SAM 3 is gated: accept its licence at
+https://huggingface.co/facebook/sam3 and log in when asked. Later updates keep the add-on once it is installed.
 #>
 [CmdletBinding()]
 param(
@@ -23,6 +27,7 @@ param(
     [switch]$Desktop,
     [switch]$NoLaunch,
     [switch]$SkipGpuCheck,
+    [switch]$ProposedMask,
     # Development: install from a local checkout (its tracked files via git) instead of a GitHub release.
     [string]$SourceDir,
     [string]$SourceRef = "HEAD"
@@ -145,7 +150,11 @@ Install-Source $tag
 Step "Installing Python 3.13 and dependencies (first run downloads a few GB)"
 & $script:Uv python install 3.13 --no-bin   # managed Python only; no python3.13 shim on PATH
 if ($LASTEXITCODE -ne 0) { Fail "uv python install 3.13 failed." }
-Invoke-Uv sync --locked --extra gpu
+# The optional Proposed skin mask: asked for now, or already installed (keep it on update).
+$withProposed = $ProposedMask -or (Test-Path (Join-Path $InstallDir ".venv\Lib\site-packages\torch"))
+$extras = @("--extra", "gpu")
+if ($withProposed) { $extras += @("--extra", "proposed-mask") }
+Invoke-Uv sync --locked @extras
 
 $configPath = Join-Path $env:APPDATA "shp-portrait-tools\launcher.json"
 Step "Downloading and verifying models"
@@ -155,6 +164,20 @@ if (Test-Path $configPath) {
     if ($models) { $modelArgs = @("--dest", $models) }
 }
 Invoke-Uv run --no-sync python -m shp_portrait_tools.fetch_models @modelArgs
+
+if ($withProposed) {
+    Step "Downloading the Proposed skin-mask models (accepting their licences; see MODELS.md)"
+    $hf = Join-Path $InstallDir ".venv\Scripts\hf.exe"
+    & $script:Uv --directory $InstallDir run --no-sync python -m shp_portrait_tools.fetch_models --skip-pose --proposed @modelArgs
+    if ($LASTEXITCODE -ne 0 -and (Test-Path $hf)) {
+        Write-Host "    SAM 3 needs a Hugging Face login: accept its licence at https://huggingface.co/facebook/sam3, then paste a read token." -ForegroundColor Yellow
+        & $hf auth login
+        & $script:Uv --directory $InstallDir run --no-sync python -m shp_portrait_tools.fetch_models --skip-pose --proposed @modelArgs
+    }
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "    The Proposed skin-mask models are not complete; Tools uses the standard mask until they are. Run this installer again with -ProposedMask to retry." -ForegroundColor Yellow
+    }
+}
 
 if (-not (Test-Path $configPath)) {
     Step "Writing $configPath"

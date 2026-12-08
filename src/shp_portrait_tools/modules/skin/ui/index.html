@@ -197,6 +197,8 @@
           <p class="hint">Open Skin Tools Connector in Photoshop 28.0 and enter the code. Keep its panel loaded. Preview: opaque RGB 8/16-bit; raw capture requires the exact source ICC file. The updated connector can send repeatedly from the original Get, appending groups that can stack. Photoshop content edits may not be detected; Get again to use the current composite. Hue corrections use editable Color Lookup layers and require a compatible connector.</p>
         </div>
       </details>
+      <div class="row"><label for="maskMethodSelect">skin mask</label><select id="maskMethodSelect"><option value="standard">Standard</option><option value="proposed">Proposed (BiRefNet + Sapiens2 + SAM 3)</option></select></div>
+      <p class="hint" id="maskMethodHint"></p>
       <p class="hint" id="processingBackends"></p>
       <p class="hint" id="poseHint"></p>
       <details id="calculationLog" open>
@@ -568,6 +570,7 @@ function renderAnalysisSummary() {
     image.scale_comparison ? `S comparison: baseline ${value(image.scale_comparison.baseline)}; torso + head ${value(image.scale_comparison.body_priority)} (${image.scale_comparison.method})` : '',
     `Detection confidence: ${image.confidence || 'unavailable'}; ${image.desc || 'no scale cue'}`,
     `Detected mask: ${image.has_mask ? 'available' : 'unavailable'}${Number.isFinite(image.mask_pct) ? ' ('+image.mask_pct+'%)' : ''}`,
+    image.mask_method ? `Skin mask method: ${image.mask_method === 'proposed' ? 'Proposed (BiRefNet + Sapiens2 + SAM 3)' : 'Standard'}${image.mask_note ? ' — ' + image.mask_note : ''}` : '',
     `Hue midpoint: ${value(state.skintone.hue_center,'°')}`,
     `Light midpoint: ${value(state.tone.mid*100,'%')}${$('toneOn').checked ? '' : ' (disabled)'}`,
     `Color midpoint: hue ${value(state.color.hue,'°')}, sat ${value(Number.isFinite(state.color.saturation) ? state.color.saturation*100 : null,'%')}${$('colorOn').checked ? '' : ' (disabled)'}`,
@@ -1253,6 +1256,7 @@ function applyLoaded(r) {
     state.loadingImage = false;
     endPreviewCompare();
     state.imageInfo = r;
+    if (r.mask_note) logNote(r.mask_note);
     syncPose();
     state.loadEpoch = (state.loadEpoch || 0) + 1;
     temporaryLog.cache = {};
@@ -1357,7 +1361,7 @@ function setBusy(b, operation=true) {
   if (!st.classList.contains('err')) st.className = b ? 'busy' : statusOk ? 'ok' : '';
   $('apply').disabled = b || !state.loaded; $('save').disabled = b || !state.loaded;
   $('pcGet').disabled = b; syncTransferButtons();
-  $('editorSelect').disabled=b; $('photoshopPair').disabled=b; $('photoshopRevoke').disabled=b;
+  $('editorSelect').disabled=b; $('maskMethodSelect').disabled=b; $('photoshopPair').disabled=b; $('photoshopRevoke').disabled=b;
   ['colorSwatch', 'toneSwatch'].forEach(id => {
     $(id).disabled = panelOperationBusy || !state.loaded;
     $(id).classList.toggle('disabled', $(id).disabled);
@@ -1694,6 +1698,25 @@ async function pcSend(layers=false) {
   setBusy(false);
 }
 $('pcGet').onclick = pcGet; $('pcSend').onclick = ()=>pcSend(); $('pcSendLayers').onclick=()=>pcSend(true);
+// Skin mask method (Settings & Info). The mask is built when a photo is loaded, so a change applies from the next
+// Get Image or batch. "Proposed" needs the optional add-on and its models; the server falls back to Standard.
+function syncMaskMethod(global) {
+  const method = global.skin_mask_method || 'standard', status = global.proposed_mask || {available:false, reason:''};
+  const proposed = $('maskMethodSelect').querySelector('option[value="proposed"]');
+  proposed.disabled = !status.available && method !== 'proposed';
+  $('maskMethodSelect').value = method;
+  $('maskMethodHint').textContent = status.available
+    ? 'Applies from the next Get Image or batch. Proposed loads its models on first use (about 20 s) and adds about 1.5 s per photo.'
+    : (method === 'proposed' ? 'Proposed is selected but unavailable, so the standard mask is used. ' : '') + status.reason;
+}
+$('maskMethodSelect').onchange = async () => {
+  const method = $('maskMethodSelect').value;
+  try {
+    syncMaskMethod({...await api('/api/global-settings', {skin_mask_method: method}),
+                    proposed_mask: (await api('/api/global-settings')).proposed_mask});
+    setStatus(`Skin mask: ${method === 'proposed' ? 'Proposed' : 'Standard'}. Applies from the next Get Image or batch.`);
+  } catch (e) { setStatus(e.message, true); }
+};
 $('editorSelect').onchange = async () => {
   let refreshFailed = false;
   setBusy(true);
@@ -2274,6 +2297,7 @@ async function loadPresets() {
       (global.cuda_unavailable_reason || 'Unsupported CUDA operations fall back to CPU; see Calculation timings.');
     poseBackend = global.pose?.backend || 'rtmlib';
     syncPose();
+    syncMaskMethod(global);
   } catch (e) { presetErr(e); }
   try { Object.assign(presets, await api('/api/presets')); } catch (e) { presetErr(e); }
   fillPresetList('default');

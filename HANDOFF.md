@@ -12,6 +12,25 @@ the pywebview/pystray desktop host and the Photoshop 28.0 connector preview are 
 AI Fill/ComfyUI is Linux-only. Unverified items are listed there and in
 [docs/photoshop.md](docs/photoshop.md).
 
+## Optional Proposed skin mask (2026-12-08)
+
+`modules/skin/proposed_mask.py` builds the skin mask's parts (`A`, `features`, `colour`, `rect`, as
+`skin_mask.skin_mask()`) another way, ported from the skin lab's "Proposed" pipeline: BiRefNet person cut-out
+(`> 0.5`) minus non-skin from Sapiens2, gated with MediaPipe (`gated_nonskin`, confident 0.8), blob clean-up,
+upscaled and refined with the standard `_refine_crop`; features = the standard face mesh features and nostrils,
+plus SAM 3 eyes/eyebrows/lips for a subject face the mesh rejects (YuNet box, threshold 0.3, eye/brow hits over
+1000 mm2 dropped), Sapiens2's mouth, and SAM 3 "tattoo" (0.5); colour = the standard `colour_keep`. Models run on a
+copy with a 1536 px long side, load with `local_files_only` on first use and stay resident (one image at a time).
+Global setting `skin_mask_method` (`standard` default | `proposed`), Settings & Info > skin mask; it is read in
+`finish_loaded_image` via `ui_server.generate_skin_mask()`, which falls back to the standard mask with a note
+(`mask_method`/`mask_note` in the load response, shown in Details and the Log) when the add-on or models are
+missing or the method fails. `/api/global-settings` reports `proposed_mask` availability. Caches stay apart through
+`full_mask_key`'s content digests of the parts. Optional extra `proposed-mask` (Windows only, PyTorch from the
+CUDA 13.0 index so it shares onnxruntime-gpu's CUDA 13/cuDNN 9; checked in one process),
+`fetch_models --proposed`, installer `-ProposedMask` (kept on update). Measured on the lab's 13 photos (RTX 3090):
+first photo about 20 s (model load), then 2.6-4 s per photo against 1-2.5 s for the standard mask. Licences and
+setup: MODELS.md.
+
 ## Subject scale figure replaces the S box and landmark editor (2026-11-21)
 
 Image analysis shows the scale S as a stick figure in a frame shaped like the photo: an average adult (1700 mm) drawn with the pose

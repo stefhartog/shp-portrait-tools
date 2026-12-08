@@ -26,6 +26,18 @@ gpu = [
     "nvidia-curand>=10.4.4.72",
 ]
 research = ["matplotlib>=3.11.2", "jupyter>=1.1.1"]
+# Optional "Proposed" skin mask (BiRefNet + Sapiens2 + SAM 3), Windows only for now: PyTorch's CUDA 13.0 build
+# bundles its own libraries on Windows, while on Linux it pins the CUDA 13.0 toolkit, older than the [gpu] extra's
+# CUDA 13.4 libraries, which would downgrade every Linux install. timm/kornia/einops are BiRefNet's model code.
+proposed-mask = [
+    "torch>=2.11; sys_platform == 'win32'",
+    "torchvision>=0.26; sys_platform == 'win32'",
+    "transformers>=5.27; sys_platform == 'win32'",
+    "huggingface-hub>=1.0; sys_platform == 'win32'",
+    "timm>=1.0; sys_platform == 'win32'",
+    "kornia>=0.8; sys_platform == 'win32'",
+    "einops>=0.8; sys_platform == 'win32'",
+]
 
 [project.scripts]
 shp-portrait-tools = "shp_portrait_tools.launcher:main"
@@ -49,3 +61,12 @@ override-dependencies = [
     "opencv-python; sys_platform == 'never'",
 ]
 required-environments = ["sys_platform == 'linux'", "sys_platform == 'win32'"]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu130", extra = "proposed-mask" }]
+torchvision = [{ index = "pytorch-cu130", extra = "proposed-mask" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true

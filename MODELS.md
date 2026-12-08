@@ -100,6 +100,39 @@ D&B's GPU libraries come from `uv sync --locked --extra gpu`, plus a compatible 
 Some ONNX helpers can fall back to CPU; the pose helper explicitly selects CUDA, so full
 CPU-only analysis is not a supported fresh-install guarantee.
 
+## Optional Proposed skin mask (BiRefNet + Sapiens2 + SAM 3, Windows)
+
+An alternative way to build the skin mask, chosen in **Settings & Info > skin mask** and applied from the next
+Get Image or batch; the standard mask stays the default. It is a person cut-out (BiRefNet) minus what Sapiens2
+labels as non-skin (hair, clothing, shoes, glasses), with the standard MediaPipe segmenter as a second opinion
+where Sapiens2 is unsure; then the standard face features and nostrils, SAM 3's eyes, eyebrows and lips for
+turned heads the face mesh rejects, Sapiens2's lips/teeth/tongue, and SAM 3 tattoos are cut out. The standard
+colour check, feature/colour toggles, feather, colour range, light range and edge protection all still apply.
+It was chosen in the skin lab (shp-skinlab) on 13 photos for lace, swimsuits, stockings and dim skin.
+
+It needs the optional `proposed-mask` extra (PyTorch 2.14 CUDA 13.0, transformers, timm, kornia, einops: about
+3-4 GB) and these models in the Hugging Face cache (about 9 GB), downloaded by each user, never shipped:
+
+| Model | Licence |
+|---|---|
+| [BiRefNet](https://huggingface.co/ZhengPeng7/BiRefNet), pinned to revision `e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4` (its model code runs with `trust_remote_code`; that revision was reviewed) | MIT |
+| [Sapiens2 seg 0.4b](https://huggingface.co/facebook/sapiens2-seg-0.4b) | Sapiens2 License: commercial use allowed; must not be used for surveillance, biometric processing, identifying people or inferring sensitive information; you indemnify Meta |
+| [SAM 3](https://huggingface.co/facebook/sam3) | SAM License, **gated**: accept it on Hugging Face and log in; commercial use allowed; you indemnify Meta |
+
+Windows only for now: on Linux PyTorch's CUDA 13.0 build pins the CUDA 13.0 toolkit, older than the `gpu`
+extra's libraries, which would downgrade every Linux install. Install it with the installer's `-ProposedMask`
+switch, or in a checkout:
+
+```powershell
+python -m uv sync --locked --extra gpu --extra proposed-mask
+python -m uv run --no-sync hf auth login              # once, after accepting the SAM 3 licence
+python -m uv run --no-sync python -m shp_portrait_tools.fetch_models --skip-pose --proposed
+```
+
+The models load from the cache only (never at run time from the network), on first use (about 20 s), and stay
+loaded: about 5 GB of GPU memory. Each photo then takes about 1.5 s more than the standard mask. If the add-on or a
+model is missing, or the method fails, the standard mask is used and the reason is logged and shown in Details.
+
 ## Optional Google Pose Landmarker Full (experimental)
 
 The default above remains rtmlib; Google is explicit opt-in, not an automatic substitute.

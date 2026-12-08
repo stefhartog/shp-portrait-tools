@@ -62,6 +62,7 @@ DNB_LAYER_BACKEND = "cpu"
 SKIN_MASK_BACKEND = "cpu"
 FIXED_OPTIONS = False
 FIXED_TRANSFER = {"format": "png", "compressed": True, "opaque_alpha": False, "parallel": True}
+MASK_METHODS = ("standard", "proposed")  # Settings & Info; "proposed" needs the optional add-on (proposed_mask.py)
 CUDA_UNAVAILABLE_REASON = None
 
 
@@ -82,6 +83,42 @@ def apply_request_policy(path, request):
         request["photoshop_capture"] = "raw"
     if path in ("/api/pc/send_layers", "/api/pc/send", "/api/send-result", "/api/save"):
         request.update(frequency_transfer=dict(FIXED_TRANSFER), photoshop_hue="native")
+
+
+def mask_method_setting(settings):
+    method = settings.get("skin_mask_method", "standard")
+    if method not in MASK_METHODS:
+        raise ValueError("skin mask method must be standard or proposed")
+    return method
+
+
+def proposed_mask_status():
+    from . import proposed_mask
+    available, reason = proposed_mask.availability()
+    return {"available": available, "reason": reason}
+
+
+def generate_skin_mask(raw8, t, S, method):
+    """The shared mask's parts with the chosen method. The Proposed method falls back to the standard one, with a
+    note, when its add-on or models are missing or it fails; the standard method stays the default."""
+    backend = {"backend": SKIN_MASK_BACKEND} if SKIN_MASK_BACKEND == "cuda" else {}
+    box = M.person_box(t, raw8.shape)
+    note = None
+    if method == "proposed":
+        from . import proposed_mask
+        available, reason = proposed_mask.availability()
+        if available:
+            try:
+                res = progress.detailed_call("Generating shared skin mask (Proposed)", proposed_mask.skin_mask,
+                                             raw8, t["face_info"], t.get("face"), box, S, **backend)
+                return res, "proposed", None
+            except Exception as error:  # report, then keep working with the standard mask
+                note = f"Proposed skin mask failed ({type(error).__name__}: {error}); the standard mask was used."
+        else:
+            note = f"Proposed skin mask unavailable; the standard mask was used. {reason}"
+        print(note, flush=True)
+    res = progress.detailed_call("Generating shared skin mask", K.skin_mask, raw8, t["face_info"], box, S, **backend)
+    return res, "standard", note
 
 
 def configure_processing_backends(settings):
@@ -801,12 +838,11 @@ def finish_loaded_image(path, img, source_img, raw8, mode, icc_out, source_icc,
     S = centre = masks = seen = pbox = None
     conf, desc, mask_pct = "none", "no usable scale cue", None
     skin_colour = None
+    mask_method, mask_note = None, None
     if t is not None and t["S"] is not None:
         S, conf, desc, centre = t["S"], t["conf"], t["desc"], t["centre"]
         mask_started = time.perf_counter()
-        backend = {"backend": SKIN_MASK_BACKEND} if SKIN_MASK_BACKEND == "cuda" else {}
-        res = progress.detailed_call("Generating shared skin mask", K.skin_mask,
-                                     raw8, t["face_info"], M.person_box(t, raw8.shape), S, **backend)
+        res, mask_method, mask_note = generate_skin_mask(raw8, t, S, mask_method_setting(read_global_settings()))
         masks = {"A": res["A"], "features": res["features"], "colour": res["colour"]}
         seen, pbox = t["seen"], M.person_box(t, raw8.shape)
         mask_pct = round(100 * float((res["skin"] > 0.5).mean()), 1)
@@ -836,7 +872,8 @@ def finish_loaded_image(path, img, source_img, raw8, mode, icc_out, source_icc,
             "seconds": time.perf_counter() - started,
             "timings": {"loaded": prepared - started, "analyzed": analyzed - prepared,
                         "mask": mask_finished - mask_started if mask_started is not None else None},
-            "has_mask": masks is not None, "mask_pct": mask_pct, "colour": colour_note, "skin_colour": skin_colour,
+            "has_mask": masks is not None, "mask_pct": mask_pct, "mask_method": mask_method, "mask_note": mask_note,
+            "colour": colour_note, "skin_colour": skin_colour,
             "skintone_error": skintone_error, "source_kind": kind}
     if body_priority:
         info["scale_comparison"] = (t or {}).get("scale_comparison", {
@@ -1902,6 +1939,7 @@ def read_global_settings():
             raise ValueError("mask placement must be folder or layers")
         if settings.get("source_editor", "photocraft") not in EDITORS:
             raise ValueError("source editor must be photoshop, photocraft or standalone")
+        mask_method_setting(settings)
         backend = processing_service.dnb_backend_settings(settings)
         if migrate:
             write_global_settings(settings)
@@ -1939,7 +1977,7 @@ def write_global_settings(settings):
 
 
 def api_global_settings(req):
-    backend_only = bool(req) and req.keys() <= {"dnb_layer_backend", "skin_mask_backend"}
+    backend_only = bool(req) and req.keys() <= {"dnb_layer_backend", "skin_mask_backend", "skin_mask_method"}
     transfer = None if backend_only else global_transfer_settings(req["layer_transfer"])
     if "pose" in req:
         pose_config = POSE.settings(req["pose"])
@@ -1955,6 +1993,8 @@ def api_global_settings(req):
             settings["dnb_layer_backend"] = processing_service.dnb_backend_settings(req)
         if "skin_mask_backend" in req:
             settings["skin_mask_backend"] = K.backend_setting(req)
+        if "skin_mask_method" in req:
+            settings["skin_mask_method"] = mask_method_setting(req)
         if transfer is not None:
             settings["layer_transfer"] = transfer
         settings["mask_placement"] = placement
@@ -2060,6 +2100,7 @@ class Handler(BrowserHandler, BaseHTTPRequestHandler):
                 return self.send(200, json.dumps({**effective_options(read_global_settings()), "photocraft_launch_available": sys.platform == "win32",
                                                   "active_dnb_layer_backend": DNB_LAYER_BACKEND,
                                                   "active_skin_mask_backend": SKIN_MASK_BACKEND,
+                                                  "proposed_mask": proposed_mask_status(),
                                                   "cuda_unavailable_reason": CUDA_UNAVAILABLE_REASON}).encode(), "application/json")
             except (OSError, ValueError) as error:
                 return self.send(400, json.dumps({"error": str(error)}).encode(), "application/json")
