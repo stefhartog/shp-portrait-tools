@@ -114,8 +114,11 @@ def main():
     files = {launcher: wrapper, config_path: json.dumps(config, indent=2) + "\n",
              application: entry, desktop / f"{NAME}.desktop": entry, icon: (ROOT / "desktop" / f"{NAME}.svg").read_text()}
     files[icon.with_name(f"{NAME}-tray.svg")] = (ROOT / "desktop" / f"{NAME}-tray.svg").read_text()
+    # The two icons are only ever written by this installer, so a new logo replaces them; every other file that
+    # differs (a user-edited wrapper, config or launcher) still stops the install.
+    replaceable = {icon, icon.with_name(f"{NAME}-tray.svg")}
     for path, content in files.items():
-        if path.exists() and path.read_text() != content:
+        if path not in replaceable and path.exists() and path.read_text() != content:
             parser.error(f"Refusing to overwrite an existing different file: {path}. Review/remove that specific new-tools file to reinstall.")
     for path, content in files.items():
         path.parent.mkdir(parents=True, exist_ok=True)

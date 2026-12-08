@@ -218,6 +218,12 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(original.read_text(), "existing launcher, must not change")
         second = subprocess.run(command, env=env, text=True, capture_output=True, timeout=30)
         self.assertEqual(second.returncode, 0, second.stderr)
+        # An older logo is replaced (only this installer writes the icons).
+        icon = Path(paths["icon"])
+        icon.write_text("<svg>old logo</svg>")
+        newer = subprocess.run(command, env=env, text=True, capture_output=True, timeout=30)
+        self.assertEqual(newer.returncode, 0, newer.stderr)
+        self.assertEqual(icon.read_text(), (repository / "desktop" / "shp-photocraft-tools.svg").read_text())
         Path(paths["launcher"]).write_text("user-edited wrapper")
         third = subprocess.run(command, env=env, text=True, capture_output=True, timeout=30)
         self.assertNotEqual(third.returncode, 0)
