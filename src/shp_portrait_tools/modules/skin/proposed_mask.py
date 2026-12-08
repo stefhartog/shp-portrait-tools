@@ -1,5 +1,6 @@
 """Optional "Proposed" skin mask: BiRefNet person cut-out minus Sapiens2's non-skin, with the face mesh features plus
-a SAM 3 fallback for turned heads, Sapiens2's mouth and SAM 3 tattoos. Ported from the skin lab (shp-skinlab,
+a SAM 3 fallback for turned heads, Sapiens2's mouth, SAM 3's whole nose (in place of the nostril detector) and
+SAM 3 tattoos. Ported from the skin lab (shp-skinlab,
 skin_lab.py "Proposed" column), where it beat the standard mask on lace, swimsuits, stockings and dim skin.
 
 It returns the same parts as skin_mask.skin_mask() ({"skin", "A", "features", "colour", "rect"}), so the feature and
@@ -53,6 +54,8 @@ SAM3_FACE_PROMPTS = ("eyes", "eyebrows", "lips")
 SAM3_FACE_THRESHOLD = 0.3   # profile eyes often score 0.3-0.5; the face box limits false hits
 SAM3_EYE_MAX_MM2 = 1000.0   # an eye or brow is ~150-550 mm2; bigger eyes/eyebrows hits are forehead or hair
 SAM3_TATTOO_THRESHOLD = 0.5
+SAM3_NOSE_THRESHOLD = 0.5   # the subject's nose scored 0.76-0.89 on all 12 lab faces, frontal and profile
+SAM3_NOSE_MAX_MM2 = 4000.0  # a nose is ~1000-2000 mm2; a bigger hit is the face or the head
 
 _MODELS = {}
 _LOCK = threading.Lock()  # one image at a time through the resident models
@@ -253,6 +256,10 @@ class Sam3Image:
         self.sizes = inputs["original_sizes"].tolist()
 
     def instances(self, prompt, threshold):
+        return [m for m, _ in self.scored(prompt, threshold)]
+
+    def scored(self, prompt, threshold):
+        """[(mask, score)] for every instance of prompt above threshold, best first."""
         import torch
         text = self.proc(text=prompt, return_tensors="pt").to(_device())
         with torch.no_grad():
@@ -260,7 +267,8 @@ class Sam3Image:
                                  attention_mask=text["attention_mask"])
         result = self.proc.post_process_instance_segmentation(
             outputs, threshold=threshold, mask_threshold=0.5, target_sizes=self.sizes)[0]
-        return [m.cpu().numpy().astype(bool) for m in result["masks"]]
+        hits = [(m.cpu().numpy().astype(bool), float(sc)) for m, sc in zip(result["masks"], result["scores"])]
+        return sorted(hits, key=lambda hit: -hit[1])
 
 
 # Full-resolution helpers ----------------------------------------------------------------------------------------
@@ -323,6 +331,44 @@ def sam3_face_features(sam, face, k, work_shape, full_shape):
     return grow_feather(upscale(hits, full_shape), S_face / D.IPD_MM)
 
 
+def face_crop(face, face_info, shape):
+    """A square around the subject's face (1.6x the YuNet box, else 1.3x the face mesh's extent), clipped to the
+    image, as (x0, y0, x1, y1, px_per_mm or None for the mesh), or None without either."""
+    h, w = shape[:2]
+    if face is not None:
+        f = np.asarray(face, np.float64)
+        cx, cy, half = f[0] + f[2] / 2, f[1] + f[3] / 2, 0.8 * max(f[2], f[3])
+        px_mm = face_scale(face) / D.IPD_MM
+    elif face_info is not None and not face_info[2] < 0.5:
+        p = np.asarray(face_info[0])[:, :2]
+        (x0, y0), (x1, y1) = p.min(0), p.max(0)
+        cx, cy, half = (x0 + x1) / 2, (y0 + y1) / 2, 0.65 * max(x1 - x0, y1 - y0)
+        px_mm = None  # the caller's subject scale
+    else:
+        return None
+    x0, y0, x1, y1 = max(0, int(cx - half)), max(0, int(cy - half)), min(w, int(cx + half)), min(h, int(cy + half))
+    if x1 - x0 < 16 or y1 - y0 < 16:
+        return None
+    return x0, y0, x1, y1, px_mm
+
+
+def sam3_nose(img_u8, face, face_info, S):
+    """The subject's whole nose from SAM 3 on a full-resolution crop of the face (nostrils are too small to find on
+    the working copy), grown and feathered like the other features; None when SAM 3 finds no plausible nose."""
+    crop = face_crop(face, face_info, img_u8.shape)
+    if crop is None:
+        return None
+    x0, y0, x1, y1, px_mm = crop
+    px_mm = px_mm or S / D.IPD_MM
+    sam = Sam3Image(cv2.cvtColor(img_u8[y0:y1, x0:x1], cv2.COLOR_BGR2RGB))
+    for m, _ in sam.scored("nose", SAM3_NOSE_THRESHOLD):
+        if m.sum() <= SAM3_NOSE_MAX_MM2 * px_mm ** 2:  # the best plausible one: one subject, one nose
+            out = np.zeros(img_u8.shape[:2], bool)
+            out[y0:y1, x0:x1] = m
+            return grow_feather(out.astype(np.float32), S / D.IPD_MM)
+    return None
+
+
 # The mask -------------------------------------------------------------------------------------------------------
 
 def skin_mask(img_u8, face_info, face, box, S, use_features=True, use_colour=True, colour_lo=3.5, colour_hi=6.0,
@@ -359,9 +405,14 @@ def _skin_mask(img_u8, face_info, face, box, S, use_features, use_colour, colour
     if use_features and face_detected:
         with progress.detail_stage("Facial feature mask"):
             feats = K.feature_mask(img_u8.shape, face_info, S)
-    if use_nostrils and face_detected:
-        with progress.detail_stage("Nostril detection and mask"):
-            feats = np.maximum(feats, K.nostril_mask(img_u8, face_info, S))
+    if use_nostrils:
+        with progress.detail_stage("Proposed mask: nose (SAM 3)"):
+            nose = sam3_nose(img_u8, face, face_info, S)
+        if nose is not None:
+            feats = np.maximum(feats, nose)
+        elif face_detected:
+            with progress.detail_stage("Nostril detection and mask"):
+                feats = np.maximum(feats, K.nostril_mask(img_u8, face_info, S))
     with progress.detail_stage("Proposed mask: encode image (SAM 3)"):
         sam = Sam3Image(work)
     if use_features and not face_detected and face is not None:

@@ -105,7 +105,8 @@ CPU-only analysis is not a supported fresh-install guarantee.
 An alternative way to build the skin mask, chosen in **Settings & Info > skin mask** and applied from the next
 Get Image or batch; the standard mask stays the default. It is a person cut-out (BiRefNet) minus what Sapiens2
 labels as non-skin (hair, clothing, shoes, glasses), with the standard MediaPipe segmenter as a second opinion
-where Sapiens2 is unsure; then the standard face features and nostrils, SAM 3's eyes, eyebrows and lips for
+where Sapiens2 is unsure; then the standard face features, the whole nose (SAM 3 on a crop of the face; the standard nostril detector
+only if SAM 3 finds no nose), SAM 3's eyes, eyebrows and lips for
 turned heads the face mesh rejects, Sapiens2's lips/teeth/tongue, and SAM 3 tattoos are cut out. The standard
 colour check, feature/colour toggles, feather, colour range, light range and edge protection all still apply.
 It was chosen in the skin lab (shp-skinlab) on 13 photos for lace, swimsuits, stockings and dim skin.

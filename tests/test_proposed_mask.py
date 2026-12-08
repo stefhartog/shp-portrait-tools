@@ -68,7 +68,7 @@ class StepTests(unittest.TestCase):
 class PipelineTests(unittest.TestCase):
     """_skin_mask with the three models replaced by fixed outputs on a synthetic image."""
 
-    def run_pipeline(self, *, face_info=None, face=None, tattoo=True):
+    def run_pipeline(self, *, face_info=None, face=None, tattoo=True, nose="small"):
         h, w = 400, 300
         img = np.full((h, w, 3), (120, 150, 200), np.uint8)
         img[:, :40] = (40, 40, 40)                       # background strip
@@ -82,17 +82,23 @@ class PipelineTests(unittest.TestCase):
         mp = {k: groups[k].copy() for k in ("skin", "nonskin", "background")}
 
         class Sam:
-            def __init__(self, work):
-                self.prompts = []
+            def __init__(self, rgb):
+                self.shape = rgb.shape[:2]   # the working copy, or the face crop for the nose
 
             def instances(self, prompt, threshold):
-                self.prompts.append(prompt)
-                m = np.zeros((h, w), bool)
+                return [m for m, _ in self.scored(prompt, threshold)]
+
+            def scored(self, prompt, threshold):
+                m = np.zeros(self.shape, bool)
                 if prompt == "tattoo" and tattoo:
                     m[150:200, 200:240] = True
                 if prompt == "eyes":
                     m[60:66, 130:140] = True
-                return [m] if m.any() else []
+                if prompt == "nose" and nose == "small":
+                    m[50:70, 48:64] = True       # crop of the test face (84..196, 19..131): full y 69..89, x 132..148
+                if prompt == "nose" and nose == "huge":
+                    m[:] = True                  # the whole face: not a nose
+                return [(m, 0.8)] if m.any() else []
 
         refine = lambda prob, crop, attempt, backend: prob
         with patch.object(P, "birefnet_person", return_value=person), \
@@ -123,6 +129,19 @@ class PipelineTests(unittest.TestCase):
         self.assertGreater(rejected["features"][63, 135], 0.5)
         no_face = self.run_pipeline(face_info=None, face=None, tattoo=False)
         self.assertLess(no_face["features"][63, 135], 0.5)
+
+    def test_whole_nose_from_sam3_on_the_face_crop_and_implausible_hits_ignored(self):
+        face = np.zeros(15)
+        face[:4] = (110, 40, 60, 70)
+        face[4:8] = (125, 63, 145, 63)
+        res = self.run_pipeline(face=face, tattoo=False)
+        self.assertGreater(res["features"][75, 140], 0.5)
+        self.assertLess(res["skin"][75, 140], 0.5)
+        self.assertLess(res["features"][250, 140], 0.5)
+        huge = self.run_pipeline(face=face, tattoo=False, nose="huge")
+        self.assertLess(huge["features"][75, 140], 0.5)
+        self.assertLess(huge["features"][120, 100], 0.5)
+        self.assertIsNone(P.face_crop(None, None, (400, 300)))
 
 
 class FallbackAndSettingTests(unittest.TestCase):
