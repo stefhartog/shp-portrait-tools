@@ -122,7 +122,7 @@ restart Photoshop.
 ## Development setup and pairing
 
 This checkout has connector 0.1.15 source: 0.1.14 with new panel icons. They are the app logo (aperture with a
-portrait, 2026-12-08; the packaged 0.1.15 CCX still has the earlier frame-and-circle icon until it is repackaged)
+portrait, 2026-12-08; the 0.1.15 CCX was repackaged with it the same day)
 rendered by `desktop/icons.write_panel_icons()` at 23 and 46 px: `light*.png` (white ink) for Photoshop's dark
 themes and `dark*.png` (black ink) for its light themes, as AI Fill's connector does, with `"scale": [1, 2]` in both icon lists so the icon also shows at 200% display scaling (with `[1]`
 only, Photoshop at scale 2 finds no icon and shows none). `test_windows_host.IconTests` keeps the files in step. The packaged 0.1.15 CCX is linked below. Adobe UXP Developer Tool (UDT) is installed on the Windows machine: package with the ••• menu on
@@ -290,9 +290,10 @@ restarts; hide/reopen behavior; and real 24-40 MP memory/time.
 Download the [Photoshop connector 0.1.15 CCX](../plugins/releases/0.1.15/shp.skin-tools.connector_PS.ccx)
 from the repository (use **Download raw file** on GitHub), or use the same file
 from a clone. Its SHA-256 is
-`6169763457e460fe8544df76d6205e706d9871aad247ae6adf0a9dfdf40a70c1`.
+`e8eeda164d3db664d1efae81ef9ec2b9d4c8a03b31df755b6b283b9e7e3f0e23`.
 It was packaged with UXP Developer Tool and installed on the Windows machine, where the panel icon shows at 200%
-display scaling. Its files match the 0.1.15 source; the packager only writes the single `host` entry as an object
+display scaling. It was repackaged on 2026-12-08 with the aperture logo (same version; the first 0.1.15 package,
+with the frame-and-circle icon, was never tagged). Its files match the 0.1.15 source; the packager only writes the single `host` entry as an object
 instead of a one-item list, as it did for 0.1.14 (which the official Adobe CLI validated for Photoshop 28.0).
 
 On a system with Photoshop 28.0 or later, open the `.ccx` with **Creative Cloud
