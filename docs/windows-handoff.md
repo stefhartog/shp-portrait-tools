@@ -21,7 +21,9 @@ python -m uv run --no-sync python scripts/install_windows_shortcut.py --remove -
 It never overwrites an existing shortcut without `--force`; `--output-dir <dir>` writes elsewhere (used
 by the tests). Target `<repo>\.venv\Scripts\pythonw.exe`, arguments `-m shp_portrait_tools.launcher
 --config %APPDATA%\shp-portrait-tools\launcher.json`, start in `<repo>`, icon drawn from
-`desktop/shp-photocraft-tools.svg` into `shp-photocraft-tools.ico` next to `launcher.json`. Run
+the logo artwork (`desktop/icons.py`, `portrait-icon.svg`) into `shp-photocraft-tools.ico` next to `launcher.json`,
+in white ink, or black when Windows uses its light system theme (`system_ink()`, read whenever the icon is written:
+at install and at each host start, which also refreshes the shortcut's icon file). Run
 `--init-config` first.
 
 The Windows host sets the explicit taskbar AppUserModelID `SHP.PortraitTools` before any native

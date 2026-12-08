@@ -121,10 +121,10 @@ restart Photoshop.
 
 ## Development setup and pairing
 
-This checkout has connector 0.1.15 source: 0.1.14 with new panel icons. They are the app icon (rounded frame,
-corner brackets, half-filled circle) rendered by `desktop/icons.write_panel_icons()` at 23 and 46 px: `light*.png`
-(pale tray variant) for Photoshop's dark themes and `dark*.png` (coloured) for its light themes, as AI Fill's
-connector does, with `"scale": [1, 2]` in both icon lists so the icon also shows at 200% display scaling (with `[1]`
+This checkout has connector 0.1.15 source: 0.1.14 with new panel icons. They are the app logo (aperture with a
+portrait, 2026-12-08; the packaged 0.1.15 CCX still has the earlier frame-and-circle icon until it is repackaged)
+rendered by `desktop/icons.write_panel_icons()` at 23 and 46 px: `light*.png` (white ink) for Photoshop's dark
+themes and `dark*.png` (black ink) for its light themes, as AI Fill's connector does, with `"scale": [1, 2]` in both icon lists so the icon also shows at 200% display scaling (with `[1]`
 only, Photoshop at scale 2 finds no icon and shows none). `test_windows_host.IconTests` keeps the files in step. The packaged 0.1.15 CCX is linked below. Adobe UXP Developer Tool (UDT) is installed on the Windows machine: package with the ••• menu on
 the plugin > **Package**, writing the `.ccx` outside the plugin folder so a package never contains older
 packages. Package or manifest validation alone does not establish rendering fidelity.

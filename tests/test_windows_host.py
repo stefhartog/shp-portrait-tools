@@ -218,7 +218,7 @@ class ShortcutInstallerTests(unittest.TestCase):
 
 
 class IconTests(unittest.TestCase):
-    def test_photoshop_panel_icons_are_the_app_icon_at_both_scales(self):
+    def test_photoshop_panel_icons_are_the_logo_at_both_scales(self):
         import json
         from PIL import Image
         from shp_portrait_tools.desktop.icons import panel_icon_images
@@ -233,35 +233,39 @@ class IconTests(unittest.TestCase):
             self.assertEqual({icon["path"] for icon in icons}, {"icons/light.png", "icons/dark.png"})
             self.assertTrue(all(icon["scale"] == [1, 2] and icon["width"] == 23 for icon in icons))
 
-    def test_native_images_match_launcher_and_grayscale_svg_artwork(self):
-        import xml.etree.ElementTree as ET
-        from shp_portrait_tools.desktop.icons import icon_image
+    def test_native_images_use_the_logo_artwork_in_both_inks(self):
+        from unittest.mock import patch
+        from shp_portrait_tools.desktop import icons
         from shp_portrait_tools.desktop.windows_controller import tray_image
 
-        for tray in (False, True):
-            name = "shp-photocraft-tools" + ("-tray" if tray else "") + ".svg"
-            svg = ET.parse(Path(__file__).resolve().parent.parent / "desktop" / name).getroot()
-            rect, brackets, circle, half = list(svg)
-            image = icon_image(tray=tray, size=256)
-            self.assertEqual(image.getpixel((0, 0))[3], 0)
-            for point, color in (((15, 64), rect.attrib["fill"]), ((9, 64), rect.attrib["stroke"]),
-                                 ((27, 40), brackets.attrib["stroke"]), ((78, 64), circle.attrib["fill"]),
-                                 ((50, 64), half.attrib["fill"])):
-                self.assertEqual(image.getpixel(tuple(v * 2 for v in point)), (*bytes.fromhex(color.lstrip("#")), 255))
-            if tray:
-                self.assertTrue(all(r == g == b for r, g, b, a in image.get_flattened_data() if a))
-        self.assertEqual(tray_image().tobytes(), icon_image(tray=True, size=64).tobytes())
+        art = icons.artwork_path()
+        root = Path(__file__).resolve().parent.parent / "desktop"
+        for name in ("shp-photocraft-tools.svg", "shp-photocraft-tools-tray.svg"):  # the Linux installer's copies
+            self.assertIn(f'd="{art}"', (root / name).read_text(encoding="utf-8"))
+        white, black = icons.icon_image(ink="white"), icons.icon_image(ink="black")
+        self.assertEqual(white.getpixel((0, 0))[3], 0)
+        self.assertEqual(white.getchannel("A").tobytes(), black.getchannel("A").tobytes())
+        self.assertEqual({px[:3] for px in white.get_flattened_data() if px[3]}, {(255, 255, 255)})
+        self.assertEqual({px[:3] for px in black.get_flattened_data() if px[3]}, {(0, 0, 0)})
+        alpha = white.getchannel("A")
+        self.assertGreater(sum(1 for a in alpha.get_flattened_data() if a == 255), 0.4 * 256 * 256)  # a solid disc, not lines
+        self.assertEqual(alpha.getpixel((128, 2)), 0)  # round, with room at the edge
+        for ink in ("black", "white"):
+            with patch.object(icons, "system_ink", return_value=ink),                     patch("shp_portrait_tools.desktop.windows_controller.system_ink", return_value=ink):
+                self.assertEqual(tray_image().tobytes(), icons.icon_image(ink=ink, size=64).tobytes())
 
-    def test_multi_size_ico_matches_native_launcher_artwork(self):
+    def test_multi_size_ico_draws_every_size_from_the_artwork(self):
         from PIL import Image
         from shp_portrait_tools.desktop.icons import icon_image, write_icon
 
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "app.ico"
-            write_icon(path)
+            self.assertEqual(write_icon(path, "black"), "black")
             with Image.open(path) as image:
                 self.assertEqual(image.ico.sizes(), {(s, s) for s in (16, 24, 32, 48, 64, 128, 256)})
-                self.assertEqual(image.ico.getimage((256, 256)).tobytes(), icon_image().tobytes())
+                for size in (16, 32, 256):
+                    self.assertEqual(image.ico.getimage((size, size)).convert("RGBA").tobytes(),
+                                     icon_image(ink="black", size=size).tobytes())
 
     @unittest.skipUnless(sys.platform == "win32", "Windows only")
     def test_winforms_can_decode_native_icon(self):
@@ -272,14 +276,16 @@ class IconTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "app.ico"
-            write_icon(path)
+            write_icon(path, "white")
             icon = Icon(str(path))
             bitmap = icon.ToBitmap()
             try:
-                color = bitmap.GetPixel(round(bitmap.Width * 50 / 128), round(bitmap.Height * 64 / 128))
-                self.assertEqual(color.A, 255)
-                self.assertTrue(all(abs(actual - expected) <= 4
-                                    for actual, expected in zip((color.R, color.G, color.B), (76, 141, 255))))
+                from shp_portrait_tools.desktop.icons import icon_image
+                expected = icon_image(ink="white", size=bitmap.Width)
+                x, y = next((x, y) for y in range(bitmap.Height) for x in range(bitmap.Width)
+                            if expected.getpixel((x, y))[3] == 255)
+                color = bitmap.GetPixel(x, y)
+                self.assertEqual((color.A, color.R, color.G, color.B), (255, 255, 255, 255))
                 self.assertEqual(bitmap.GetPixel(0, 0).A, 0)
             finally:
                 bitmap.Dispose()

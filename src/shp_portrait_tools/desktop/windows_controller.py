@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .host import MODULE_LABELS, DesktopHost, Picker
-from .icons import icon_image, write_icon
+from .icons import icon_image, system_ink, write_icon
 from .protocol import validate_url
 
 WEBVIEW2_CLIENT = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
@@ -63,7 +63,8 @@ class Dialogs:
 
 
 def tray_image():
-    return icon_image(tray=True, size=64)
+    """White logo on a dark taskbar, black on Windows' light system theme (read at start)."""
+    return icon_image(ink=system_ink(), size=64)
 
 
 class Host(DesktopHost):

@@ -113,11 +113,18 @@ class Dialogs:
         self.invoker.wait(show)
 
 
+def qt_ink():
+    """White logo on a dark desktop theme, black on a light one (the application palette, read at start)."""
+    from qtpy.QtWidgets import QApplication
+    app = QApplication.instance()
+    return "black" if app is not None and app.palette().window().color().lightness() > 128 else "white"
+
+
 def qt_icon(tray=False):
     from qtpy.QtGui import QIcon, QPixmap
     from .icons import icon_image
     buffer = io.BytesIO()
-    icon_image(tray=tray, size=64 if tray else 256).save(buffer, format="PNG")
+    icon_image(ink=qt_ink(), size=64 if tray else 256).save(buffer, format="PNG")
     pixmap = QPixmap()
     pixmap.loadFromData(buffer.getvalue(), "PNG")
     return QIcon(pixmap)

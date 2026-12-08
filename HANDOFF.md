@@ -142,6 +142,16 @@ still opens on Skin Mask and a standalone page on its saved default mode. Older 
 shell tabs, iframes, `shp-tools-*` messages or the proxy are history. Linux runs this through the Qt host
 (see "Linux Qt desktop host" above).
 
+## App logo (2026-12-08)
+
+The app, window/taskbar, tray and Photoshop panel icons are the aperture-and-portrait logo (the user's "set 2",
+cheek twinkle enlarged 1.3x), traced to one even-odd path in `desktop/portrait-icon.svg` (1024 box) and drawn by
+`desktop/icons.py` with 4x supersampling at every size (the .ico holds 16-256 px frames drawn separately). Inks:
+white for dark backgrounds, black for light; `system_ink()` (Windows `SystemUsesLightTheme`) picks the tray and
+.ico ink at start, `qt_ink()` the Linux one from the Qt palette; Photoshop's `light*.png` is white, `dark*.png`
+black. `desktop/shp-photocraft-tools{,-tray}.svg` (Linux installer) carry the same path in white; `IconTests` keep
+them in step. A theme change while running applies at the next start.
+
 ## Interface size (2026-12-08)
 
 Settings & Info > Appearance > interface size (80/90/100/110/125%) zooms the whole desktop window natively
