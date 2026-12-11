@@ -12,6 +12,15 @@ the pywebview/pystray desktop host and the Photoshop 28.0 connector preview are 
 AI Fill/ComfyUI is Linux-only. Unverified items are listed there and in
 [docs/photoshop.md](docs/photoshop.md).
 
+## PhotoCraft agent connection (2026-12-11)
+
+PhotoCraft 0.24.1+ serves agents from its ordinary window and publishes `agent-connection.json` in its
+settings folder. The PhotoCraft bridge prefers that window whenever the file names a running process
+(checked at status, Get Image and Launch; never mid-send), with challenge authentication, PhotoCraft's
+own token and an exchange subfolder of PhotoCraft's agent folder (`SHP Skin Tools`; AI Fill: `SHP AI Fill`).
+Without it, the configured controlled instance (`launcher.json` `photocraft`, `SHP_PC_*`) works as before.
+Launch starts the ordinary app when its saved preferences enable agents. Details: [docs/windows-handoff.md](docs/windows-handoff.md).
+
 ## Optional Proposed skin mask (2026-12-08)
 
 `modules/skin/proposed_mask.py` builds the skin mask's parts (`A`, `features`, `colour`, `rect`, as

@@ -352,7 +352,7 @@ class Bridge(BaseBridge):
         # profiles would colour-convert its samples and move Soft Light's neutral.
         self._activate(target["index"])
         with tempfile.TemporaryDirectory(prefix="dnb-profile-", dir=self.exchange) as tmp:
-            exported, _ = self.fetch(tmp)
+            exported, _ = self._fetch(tmp)
             with Image.open(exported) as image:
                 icc = image.info.get("icc_profile")
             if not icc:

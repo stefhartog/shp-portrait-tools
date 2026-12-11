@@ -306,6 +306,24 @@ other than the development one.
 
 ### Windows PhotoCraft connection
 
+**Since 2026-12-11 (PhotoCraft 0.24.1+): the ordinary window comes first.** PhotoCraft now serves
+agents from its normal window when Preferences › AI Integrations has agents on (or the ArtCraft
+Launcher's switch), and publishes `agent-connection.json` (port, pid, token file) in its settings folder
+(`%APPDATA%\Photocraft`, or `PHOTOCRAFT_CONFIG_DIR`). At each status check, Get Image and Launch,
+`shared/photocraft/bridge.py` reads that file; when its pid is alive it connects there with challenge
+authentication and PhotoCraft's own `agent-control.token`, and keeps exchange files in
+`<agent folder>\SHP Skin Tools` (agent folder = the AI Integrations read/write folder, or by default
+`Documents\ArtCraft\Agents\PhotoCraft`; differing read and write folders are refused). A send in progress
+never switches route. Otherwise it uses the configured controlled instance described below, unchanged.
+Launch starts plain `photocraft.exe` (no control flags, no `PHOTOCRAFT_CONFIG_DIR`) when the saved
+preferences enable agents and waits for the connection file; else the old controlled launch. Bridges built
+with explicit settings stay on the configured route. AI Fill reserves `SHP AI Fill` as its subfolder, so
+both apps can use one window at once (16 connections per listener; requests queue on the UI frame).
+Verified live on 0.24.6: status, open from the subfolder, Get Image (16-bit, bit-identical), close, and two
+parallel authenticated connections. Not yet verified live: a full Skin Tools send through this route, and
+Launch starting PhotoCraft. The `photocraft-dnb`/LightCraft hand-off helpers still use the controlled
+instance.
+
 The installed Windows PhotoCraft 0.23.1 (build `45066c482`) exposes the same
 authenticated control and scoped filesystem APIs. With disposable files, both its
 headless engine and a separate GUI instance fetched a merged image and accepted an
