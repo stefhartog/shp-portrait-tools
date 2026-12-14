@@ -130,8 +130,9 @@ python -m uv run --no-sync hf auth login              # once, after accepting th
 python -m uv run --no-sync python -m shp_portrait_tools.fetch_models --skip-pose --proposed
 ```
 
-The models load from the cache only (never at run time from the network), on first use (about 20 s), and stay
-loaded: about 5 GB of GPU memory. Each photo then takes about 1.5 s more than the standard mask. If the add-on or a
+The models load from the cache only (never at run time from the network). With Proposed chosen they load in the
+background as soon as Skin Tools starts, or when you select Proposed (about 25 s), so Get Image doesn't wait for them,
+and they stay loaded: about 5 GB of GPU memory. Each photo then takes about 1.5 s more than the standard mask. If the add-on or a
 model is missing, or the method fails, the standard mask is used and the reason is logged and shown in Details.
 
 ## Optional Google Pose Landmarker Full (experimental)

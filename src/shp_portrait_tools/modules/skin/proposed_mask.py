@@ -130,6 +130,27 @@ def _model(name):
     return _MODELS[name]
 
 
+MODEL_NAMES = ("BiRefNet", "Sapiens2", "SAM 3")
+PRELOAD = {"state": "idle", "error": None}  # idle, loading, ready or failed; for Settings & Info
+
+
+def preload():
+    """Load the resident models before the first image (Skin Tools start, or choosing Proposed). Holds the image
+    lock, so a mask asked for meanwhile waits for the models instead of loading them a second time."""
+    with _LOCK:
+        if all(name in _MODELS for name in MODEL_NAMES):
+            PRELOAD.update(state="ready", error=None)
+            return
+        PRELOAD.update(state="loading", error=None)
+        try:
+            for name in MODEL_NAMES:
+                _model(name)
+        except Exception as error:
+            PRELOAD.update(state="failed", error=str(error))
+            raise
+        PRELOAD["state"] = "ready"
+
+
 # Model steps on the working copy (RGB, long side <= WORK_LONG_SIDE) ----------------------------------------------
 
 def birefnet_person(work_rgb):

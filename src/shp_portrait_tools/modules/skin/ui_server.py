@@ -95,7 +95,30 @@ def mask_method_setting(settings):
 def proposed_mask_status():
     from . import proposed_mask
     available, reason = proposed_mask.availability()
-    return {"available": available, "reason": reason}
+    return {"available": available, "reason": reason, "models": proposed_mask.PRELOAD["state"]}
+
+
+def preload_proposed_mask(method):
+    """With Proposed chosen, load its models in the background so the first Get Image does not wait for them."""
+    if method != "proposed":
+        return None
+
+    def run():
+        try:
+            from . import proposed_mask
+            available, reason = proposed_mask.availability()
+            if not available:
+                print(f"Proposed mask models not preloaded: {reason}", flush=True)
+                return
+            started = time.perf_counter()
+            proposed_mask.preload()
+            print(f"Proposed mask models loaded in {time.perf_counter() - started:.1f}s", flush=True)
+        except Exception as error:
+            print(f"Proposed mask models not preloaded: {error}", flush=True)
+
+    thread = threading.Thread(target=run, name="proposed-mask-preload", daemon=True)
+    thread.start()
+    return thread
 
 
 def generate_skin_mask(raw8, t, S, method):
@@ -2000,6 +2023,8 @@ def api_global_settings(req):
         settings["mask_placement"] = placement
         settings["pose"] = pose_config
         write_global_settings(settings)
+    if "skin_mask_method" in req:
+        preload_proposed_mask(settings["skin_mask_method"])
     return {**settings, "active_dnb_layer_backend": DNB_LAYER_BACKEND, "active_skin_mask_backend": SKIN_MASK_BACKEND}
 
 
@@ -2191,6 +2216,10 @@ def main():
     settings = restore_editor_selection()
     FIXED_OPTIONS = not a.development_options
     configure_processing_backends(settings)
+    try:
+        preload_proposed_mask(mask_method_setting(settings))
+    except ValueError:
+        pass
     srv = BrowserServer(("127.0.0.1", a.port), Handler, close_with_ui=a.close_with_ui,
                         loaded=lambda: STATE["img"] is not None)
     print(f"SHP Portrait Tools — Skin Tools: http://127.0.0.1:{srv.server_port}  (Ctrl+C to stop)", flush=True)

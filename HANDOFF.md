@@ -31,7 +31,10 @@ upscaled and refined with the standard `_refine_crop`; features = the standard f
 the lab photos and finds nothing on profiles, so it is only the fallback when SAM 3 finds no
 nose), plus SAM 3 eyes/eyebrows/lips for a subject face the mesh rejects (YuNet box, threshold 0.3, eye/brow hits over
 1000 mm2 dropped), Sapiens2's mouth, and SAM 3 "tattoo" (0.5); colour = the standard `colour_keep`. Models run on a
-copy with a 1536 px long side, load with `local_files_only` on first use and stay resident (one image at a time).
+copy with a 1536 px long side, load with `local_files_only` and stay resident (one image at a time). With Proposed
+chosen they load in a background thread when Skin Tools starts and when Proposed is selected (`preload()`, under
+the image lock, so a mask asked for meanwhile waits for it; `proposed_mask_status()` reports `models`:
+idle/loading/ready/failed); a failed preload is logged and the first mask retries.
 Global setting `skin_mask_method` (`standard` default | `proposed`), Settings & Info > skin mask; it is read in
 `finish_loaded_image` via `ui_server.generate_skin_mask()`, which falls back to the standard mask with a note
 (`mask_method`/`mask_note` in the load response, shown in Details and the Log) when the add-on or models are

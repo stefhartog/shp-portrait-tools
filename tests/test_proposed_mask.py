@@ -181,12 +181,49 @@ class FallbackAndSettingTests(unittest.TestCase):
             settings = Path(folder) / "settings.json"
             settings.write_text(json.dumps({"layer_transfer": {"format": "png", "exclude_opaque_alpha": True},
                                             "mask_placement": "folder"}))
-            with patch.object(U, "GLOBAL_SETTINGS", settings), patch.object(U, "PRESETS", Path(folder) / "p.json"):
+            with patch.object(U, "GLOBAL_SETTINGS", settings), patch.object(U, "PRESETS", Path(folder) / "p.json"), \
+                    patch.object(U, "preload_proposed_mask") as preload:
                 saved = U.api_global_settings({"skin_mask_method": "proposed"})
+                preload.assert_called_once_with("proposed")
                 self.assertEqual(saved["skin_mask_method"], "proposed")
                 self.assertEqual(json.loads(settings.read_text())["skin_mask_method"], "proposed")
                 with self.assertRaises(ValueError):
                     U.api_global_settings({"skin_mask_method": "magic"})
+
+    def test_models_preload_once_under_the_image_lock(self):
+        loaded = []
+
+        def load(name):
+            self.assertTrue(P._LOCK.locked())  # a mask asked for meanwhile waits instead of loading twice
+            loaded.append(name)
+            P._MODELS[name] = object()
+
+        with patch.dict(P._MODELS, clear=True), patch.dict(P.PRELOAD, state="idle", error=None), \
+                patch.object(P, "_model", side_effect=load):
+            P.preload()
+            self.assertEqual((loaded, P.PRELOAD["state"]), (list(P.MODEL_NAMES), "ready"))
+            P.preload()
+            self.assertEqual(loaded, list(P.MODEL_NAMES))
+        with patch.dict(P._MODELS, clear=True), patch.dict(P.PRELOAD, state="idle", error=None), \
+                patch.object(P, "_model", side_effect=RuntimeError("CUDA out of memory")):
+            with self.assertRaises(RuntimeError):
+                P.preload()
+            self.assertEqual(P.PRELOAD, {"state": "failed", "error": "CUDA out of memory"})
+
+    def test_server_preloads_in_the_background_only_for_an_available_proposed_mask(self):
+        with patch.object(P, "preload") as preload, patch.object(P, "availability", return_value=(True, "")), \
+                patch("builtins.print"):
+            self.assertIsNone(U.preload_proposed_mask("standard"))
+            U.preload_proposed_mask("proposed").join(5)
+            preload.assert_called_once_with()
+        with patch.object(P, "preload") as preload, \
+                patch.object(P, "availability", return_value=(False, "add-on missing")), patch("builtins.print"):
+            U.preload_proposed_mask("proposed").join(5)
+            preload.assert_not_called()
+        with patch.object(P, "preload", side_effect=RuntimeError("no GPU")), \
+                patch.object(P, "availability", return_value=(True, "")), patch("builtins.print") as printed:
+            U.preload_proposed_mask("proposed").join(5)  # logged, never raised into the server
+            self.assertIn("no GPU", str(printed.call_args))
 
     def test_fetch_proposed_without_the_extra_explains_instead_of_crashing(self):
         from shp_portrait_tools import fetch_models as F
