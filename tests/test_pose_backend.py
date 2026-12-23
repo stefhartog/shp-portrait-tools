@@ -123,6 +123,21 @@ class MappingTests(unittest.TestCase):
                 self.assertIsNone(C.match_body(faces[0], bodies, excluded={0}))
 
 
+class CombineTests(unittest.TestCase):
+    def test_evenly_split_cues_keep_all_with_low_confidence(self):
+        cues = [("face_ipd", 100, .08), ("iris", 105, .12), ("body", 200, .20), ("eye_corners", 210, .15)]
+        result = C.combine(cues)
+        self.assertEqual((result["used"], result["dropped"]), (cues, []))
+        self.assertTrue(100 < result["S"] < 210)
+        self.assertEqual(result["confidence"], "low")
+
+    def test_single_outlier_is_still_dropped(self):
+        cues = [("face_ipd", 100, .08), ("iris", 105, .12), ("body", 200, .20)]
+        result = C.combine(cues)
+        self.assertEqual(result["dropped"], cues[2:])
+        self.assertEqual(result["confidence"], "high")
+
+
 class SettingsTests(unittest.TestCase):
     def test_persistence_validation_and_current_source_cache_not_mixed(self):
         with tempfile.TemporaryDirectory() as directory, \

@@ -6,7 +6,7 @@ Cues (each gets an assumed relative error sigma; all are population-average base
   iris       visible iris diameter * (63 / 11.7)                (sigma 12%, only if the iris is >= 20 px)
   yunet_ipd  YuNet's eye distance, only when the landmark model rejected the face   (sigma 15%)
   body       RTMPose body segments -> body height -> IPD        (sigma 20%)
-With 3+ cues, any cue more than 25% from the median is dropped. The rest are averaged in log space,
+With 3+ cues, any cue more than 25% from the median is dropped. If that would drop every cue, all are kept. The rest are averaged in log space,
 weighted by 1/sigma^2. Confidence is reported, not hidden: high / medium / low / none.
 
 Whole-body extras (hand length, eye-corner width) are added as further cues. If the file carries a Sony
@@ -71,7 +71,7 @@ def combine(cues):
     used, dropped = list(cues), []
     if len(cues) >= 3:
         med = float(np.median([math.log(c[1]) for c in cues]))
-        used = [c for c in cues if abs(math.log(c[1]) - med) <= OUTLIER]
+        used = [c for c in cues if abs(math.log(c[1]) - med) <= OUTLIER] or used  # an even split can leave no cue near the median
         dropped = [c for c in cues if c not in used]
     w = np.array([1 / c[2] ** 2 for c in used])
     S = math.exp(float(np.sum(w * np.log([c[1] for c in used])) / w.sum()))
