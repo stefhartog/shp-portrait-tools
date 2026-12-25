@@ -184,24 +184,28 @@ assert.equal($('scaleAutoValue').hidden, true);
             "$('maskMethodSelect').onchange", 1)[0]
         script = r"""
 const assert = require('node:assert/strict');
-const proposed = {disabled:false}, nodes = {maskMethodSelect:{value:'', querySelector: () => proposed},
+const sam3 = {disabled:false}, nodes = {maskMethodSelect:{value:'', querySelector: () => sam3},
   maskMethodHint:{textContent:''}};
 const $ = id => nodes[id];
 """ + code + r"""
-syncMaskMethod({proposed_mask:{available:false, reason:'add-on missing'}});
-assert.equal(nodes.maskMethodSelect.value, 'standard');
-assert.equal(proposed.disabled, true);
+syncMaskMethod({sam3_mask:{available:false, reason:'add-on missing'}});
+assert.equal(nodes.maskMethodSelect.value, 'sam3');
+assert.equal(sam3.disabled, false, 'the default stays selected');
+assert.match(nodes.maskMethodHint.textContent, /Classic mask is used\. add-on missing/);
+syncMaskMethod({skin_mask_method:'classic', sam3_mask:{available:false, reason:'add-on missing'}});
+assert.equal(nodes.maskMethodSelect.value, 'classic');
+assert.equal(sam3.disabled, true);
 assert.equal(nodes.maskMethodHint.textContent, 'add-on missing');
-syncMaskMethod({skin_mask_method:'proposed', proposed_mask:{available:false, reason:'models missing'}});
-assert.equal(proposed.disabled, false, 'a saved choice stays selectable');
-assert.match(nodes.maskMethodHint.textContent, /standard mask is used\. models missing/);
-syncMaskMethod({skin_mask_method:'proposed', proposed_mask:{available:true, reason:''}});
-assert.equal(nodes.maskMethodSelect.value, 'proposed');
+syncMaskMethod({skin_mask_method:'sam3', sam3_mask:{available:false, reason:'models missing'}});
+assert.equal(sam3.disabled, false, 'a saved choice stays selectable');
+assert.match(nodes.maskMethodHint.textContent, /Classic mask is used\. models missing/);
+syncMaskMethod({skin_mask_method:'sam3', sam3_mask:{available:true, reason:''}});
+assert.equal(nodes.maskMethodSelect.value, 'sam3');
 assert.match(nodes.maskMethodHint.textContent, /next Get Image or batch/);
 """
         result = subprocess.run([shutil.which("node"), "-"], input=script, text=True, capture_output=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('<option value="standard">Standard</option><option value="proposed">', HTML)
+        self.assertIn('<option value="sam3">SAM 3</option><option value="classic">Classic</option>', HTML)
 
     def test_interface_size_shows_only_with_the_desktop_bridge(self):
         code = "function desktopApi(method) {" + HTML.split("function desktopApi(method) {", 1)[1].split(

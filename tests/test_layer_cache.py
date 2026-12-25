@@ -21,6 +21,11 @@ from shp_portrait_tools.modules.skin.mask_precache import MaskPrecache
 from test_dnb import PARAMS
 
 
+def setUpModule():
+    # Never load the real SAM 3 models of the computer running the tests.
+    unittest.enterModuleContext(patch.object(U, "active_mask_method", return_value="classic"))
+
+
 class LayerCacheTests(unittest.TestCase):
     def test_limit_lru_readonly_and_memory_pressure(self):
         memory = [10_000]

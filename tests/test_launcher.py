@@ -224,6 +224,15 @@ class LauncherTests(unittest.TestCase):
         newer = subprocess.run(command, env=env, text=True, capture_output=True, timeout=30)
         self.assertEqual(newer.returncode, 0, newer.stderr)
         self.assertEqual(icon.read_text(), (repository / "desktop" / "shp-photocraft-tools.svg").read_text())
+        # An existing GTK icon cache must not hide the new icons.
+        hicolor = icon.parents[2]
+        cache = hicolor / "icon-theme.cache"
+        cache.write_bytes(b"stale")
+        os.utime(cache, (1, 1))
+        os.utime(hicolor, (1, 1))
+        cached = subprocess.run(command, env=env, text=True, capture_output=True, timeout=30)
+        self.assertEqual(cached.returncode, 0, cached.stderr)
+        self.assertGreater(max(cache.stat().st_mtime, hicolor.stat().st_mtime), 1)
         # A launcher.json changed since the install (PhotoCraft connection, startup) is kept as it is.
         edited = json.dumps({**json.loads(Path(paths["config"]).read_text()), "startup": {"skin": False},
                              "photocraft": {"port": 29766}}) + "\n"

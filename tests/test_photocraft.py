@@ -357,6 +357,19 @@ class AgentConnectionTests(unittest.TestCase):
         self.prefs("connectAgents = false\ncontrolPort = 7878\n")
         self.assertFalse(B.agents_enabled(self.settings))
 
+    def test_agents_off_is_explained_with_the_fix(self):
+        with patch.object(B, "photocraft_settings_dirs", return_value=[self.settings]):
+            self.prefs("connectAgents = false\ncontrolPort = 7878\n")
+            self.assertIn("enable_photocraft_agents", B.agents_off_hint())
+            with self.assertRaisesRegex(ControlError, "enable_photocraft_agents.*no control token"):
+                Client(1, self.root / "missing.token").call("anything")
+            self.prefs("allowAgentControl = false\n")
+            self.assertIn("allowAgentControl", B.agents_off_hint())
+            self.prefs("connectAgents = true\n")
+            self.assertEqual(B.agents_off_hint(), "")
+            (self.settings / "config.toml").unlink()
+            self.assertEqual(B.agents_off_hint(), "")
+
     def test_bridge_prefers_the_open_window_and_falls_back_at_the_next_status(self):
         default = self.documents / "ArtCraft" / "Agents" / "PhotoCraft"
         configured = {"SHP_PC_PORT": "1", "SHP_PC_TOKEN_FILE": str(self.root / "own.token"),

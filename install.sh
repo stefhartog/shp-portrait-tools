@@ -12,8 +12,12 @@
 #   2. installs uv for the current user if it is missing;
 #   3. downloads the release's source into the install folder (default ~/.local/share/shp-portrait-tools-app);
 #   4. installs Python 3.13 and the locked dependencies (including the Qt desktop window) with uv;
-#   5. downloads and verifies the models (see MODELS.md; they are not redistributed by this project);
-#   6. installs the desktop launcher (scripts/install_desktop.py) and starts Tools.
+#   5. asks whether to add the SAM 3 skin mask (recommended; about 12 GB, a Hugging Face login and Meta's licences; see
+#      MODELS.md). --sam3-mask or --no-sam3-mask answers in advance; later updates keep the answer;
+#   6. downloads and verifies the models (see MODELS.md; they are not redistributed by this project);
+#   7. installs the desktop launcher (scripts/install_desktop.py);
+#   8. lets PhotoCraft, if it is installed, accept agents so Tools can connect to it (one setting in its config.toml,
+#      with a backup; skip with --no-photocraft) and starts Tools.
 # Settings, presets and models live in ~/.local/share and ~/.config/shp-portrait-tools and survive updates.
 set -eu
 
@@ -24,13 +28,18 @@ MIN_DRIVER=580        # CUDA 13 user-space libraries
 VERSION="${SHP_TOOLS_VERSION:-latest}"
 INSTALL_DIR="${SHP_TOOLS_INSTALL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/shp-portrait-tools-app}"
 LAUNCH=1
+PHOTOCRAFT=1
+SAM3=ask
+ASKED_NO=0
+SAM3_MEMORY_MIB=11500   # SAM 3 peaks at about 7 GB beside the rest of Tools; 12 GB cards report slightly under 12288
+memory=0
 GPU_CHECK=1
 SOURCE_DIR=""         # development: install from a local checkout (git archive) instead of a release
 SOURCE_REF="HEAD"
 EXIFTOOL=""
 
 usage() {
-    echo "Usage: install.sh [--version TAG] [--install-dir DIR] [--no-launch] [--skip-gpu-check] [--exiftool PATH]"
+    echo "Usage: install.sh [--version TAG] [--install-dir DIR] [--no-launch] [--skip-gpu-check] [--exiftool PATH] [--no-photocraft] [--sam3-mask | --no-sam3-mask]"
 }
 
 while [ $# -gt 0 ]; do
@@ -39,6 +48,9 @@ while [ $# -gt 0 ]; do
         --install-dir) INSTALL_DIR="$2"; shift 2 ;;
         --no-launch) LAUNCH=0; shift ;;
         --skip-gpu-check) GPU_CHECK=0; shift ;;
+        --sam3-mask) SAM3=yes; shift ;;
+        --no-sam3-mask) SAM3=no; shift ;;
+        --no-photocraft) PHOTOCRAFT=0; shift ;;
         --exiftool) EXIFTOOL="$2"; shift 2 ;;
         --source-dir) SOURCE_DIR="$2"; shift 2 ;;
         --source-ref) SOURCE_REF="$2"; shift 2 ;;
@@ -65,6 +77,40 @@ check_gpu() {
         fail "SHP Portrait Tools needs an NVIDIA GPU with at least 8 GB of memory; $name has $memory MiB."
     [ "$major" -ge "$MIN_DRIVER" ] ||
         fail "NVIDIA driver $driver is too old; version $MIN_DRIVER or newer is needed (CUDA 13)."
+}
+
+has_terminal() { (: </dev/tty) 2>/dev/null; }
+
+# Sets SAM3 to yes or no: the option given, else what is already installed or was declined, else ask. This script may be
+# piped into sh, so answers come from the terminal, not from standard input.
+choose_sam3() {
+    [ "$SAM3" = ask ] || return 0
+    if ls -d "$INSTALL_DIR"/.venv/lib/python*/site-packages/torch >/dev/null 2>&1; then SAM3=yes; return 0; fi
+    SAM3=no
+    if [ -f "$SAM3_DECLINED" ]; then return 0; fi
+    if ! has_terminal; then
+        echo "    SAM 3 skin mask not added (no terminal to ask in); run this again with --sam3-mask to add it."
+        return 0
+    fi
+    step "Add the SAM 3 skin mask? (recommended)"
+    cat <<'EOT'
+    It finds skin much better than the basic Classic mask: lace, swimsuits, stockings, turned heads and tattoos.
+    It needs about 12 GB of extra disk space, and a free Hugging Face account to accept Meta's licence for SAM 3 at
+    https://huggingface.co/facebook/sam3 (you are asked to log in later in this installation).
+    Adding it accepts the licences of its models: BiRefNet (MIT), Sapiens2 and SAM 3 (Meta); see MODELS.md.
+    You can also add it later by running this installer with --sam3-mask.
+EOT
+    default=Y
+    if [ "$memory" -gt 0 ] && [ "$memory" -lt "$SAM3_MEMORY_MIB" ]; then
+        printf '\033[33m    Your GPU has %s MiB of memory; 12 GB or more is advised for SAM 3.\033[0m\n' "$memory"
+        default=N
+    fi
+    if [ "$default" = Y ]; then choices="Y/n"; else choices="y/N"; fi
+    printf '    Add SAM 3? [%s] ' "$choices" >/dev/tty
+    answer=""
+    read -r answer </dev/tty || answer=n
+    case "${answer:-$default}" in [Yy]*) SAM3=yes ;; esac
+    if [ "$SAM3" = no ]; then ASKED_NO=1; fi
 }
 
 find_uv() {
@@ -126,13 +172,18 @@ for tool in curl tar; do command -v "$tool" >/dev/null 2>&1 || fail "$tool is re
 
 step "Checking the system"
 if [ "$GPU_CHECK" -eq 1 ]; then check_gpu; else echo "    GPU check skipped: Skin Tools analysis needs an NVIDIA GPU."; fi
+SAM3_DECLINED="$INSTALL_DIR/.venv/.sam3-mask-declined"   # .venv survives updates
+choose_sam3
 UV=$(find_uv)
 TAG=$(resolve_tag)
 install_source "$TAG"
 
 step "Installing Python 3.13 and dependencies (first run downloads a few GB)"
 "$UV" python install 3.13 --no-bin
-"$UV" --directory "$INSTALL_DIR" sync --locked --extra gpu
+set --
+if [ "$SAM3" = yes ]; then set -- --extra sam3-mask; fi
+"$UV" --directory "$INSTALL_DIR" sync --locked --extra gpu "$@"
+if [ "$SAM3" = yes ]; then rm -f "$SAM3_DECLINED"; elif [ "$ASKED_NO" -eq 1 ]; then : > "$SAM3_DECLINED"; fi
 
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/shp-portrait-tools/launcher.json"
 MODELS="${XDG_DATA_HOME:-$HOME/.local/share}/shp-portrait-tools/skin/models"
@@ -144,12 +195,34 @@ fi
 step "Downloading and verifying models"
 "$UV" --directory "$INSTALL_DIR" run --no-sync python -m shp_portrait_tools.fetch_models --dest "$MODELS"
 
+if [ "$SAM3" = yes ]; then
+    step "Downloading the SAM 3 skin-mask models, about 8.5 GB (accepting their licences; see MODELS.md)"
+    fetch_sam3() { "$UV" --directory "$INSTALL_DIR" run --no-sync python -m shp_portrait_tools.fetch_models --dest "$MODELS" --skip-pose --sam3; }
+    ready=0
+    if fetch_sam3; then
+        ready=1
+    elif has_terminal; then
+        printf '\033[33m    SAM 3 needs a Hugging Face login: accept its licence at https://huggingface.co/facebook/sam3, then paste a read token.\033[0m\n'
+        if "$INSTALL_DIR/.venv/bin/hf" auth login </dev/tty && fetch_sam3; then ready=1; fi
+    fi
+    if [ "$ready" -eq 0 ]; then
+        printf '\033[33m    The SAM 3 skin-mask models are not complete; Tools uses the Classic mask until they are. Run this installer again to retry.\033[0m\n'
+    fi
+fi
+
 step "Installing the desktop launcher"
 set -- --models "$MODELS"
 [ -n "$EXIFTOOL" ] && set -- "$@" --exiftool "$EXIFTOOL"
 if ! "$UV" --directory "$INSTALL_DIR" run --no-sync python scripts/install_desktop.py "$@"; then
     printf '\033[33m    The launcher was not installed (see above). An older install'"'"'s launcher files may be in the way;\n    rename the file it names and run this again.\033[0m\n'
     LAUNCH=0
+fi
+
+PHOTOCRAFT_SETTINGS="${XDG_CONFIG_HOME:-$HOME/.config}/photocraft"
+if [ "$PHOTOCRAFT" -eq 1 ] && { [ -d "$PHOTOCRAFT_SETTINGS" ] || command -v photocraft >/dev/null 2>&1; }; then
+    step "Letting PhotoCraft accept agents, so Tools can connect to it"
+    "$INSTALL_DIR/.venv/bin/python" -m shp_portrait_tools.enable_photocraft_agents ||
+        printf '\033[33m    To connect PhotoCraft later, quit PhotoCraft and run:\n    "%s" -m shp_portrait_tools.enable_photocraft_agents\033[0m\n' "$INSTALL_DIR/.venv/bin/python"
 fi
 
 printf '\n\033[32mSHP Portrait Tools %s is installed in %s\033[0m\n' "$TAG" "$INSTALL_DIR"

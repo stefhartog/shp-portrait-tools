@@ -42,11 +42,15 @@ and before anything that needs `sudo` (which needs a real terminal). Check what 
 
 1. ~~Updating with a changed `launcher.json`~~: fixed on 2026-12-25. `install_desktop.py` keeps the existing file and
    changes only model/ExifTool paths given to it; v0.2.0 still refuses.
-2. **Run `install.sh` on the Fedora machine**, as a new install and as an update. Run in WSL Ubuntu on 2026-12-25 (v0.2.0,
+2. **Run an update on the Fedora machine.** A fresh install ran there (Fedora 45, 2026-12-25). Run in WSL Ubuntu on 2026-12-25 (v0.2.0,
    then 0.3.0 over it, scratch home): worked, services and CUDA sessions included; the Qt window was not testable there
    (`libnspr4` missing). WSL's mirrored networking drops connections to closed ports, so test inside `unshare -rn`.
-3. **PhotoCraft agent connection** (0.24.1+, see HANDOFF) on Linux: the code covers `~/.config/photocraft` and the XDG
-   Documents folder, but only Windows was checked live.
+3. ~~PhotoCraft agent connection on Linux~~: worked live on Fedora 45 with PhotoCraft 0.24.6 on 2026-12-25, after
+   setting `connectAgents = true`, which a fresh PhotoCraft leaves off. The installers and
+   `python -m shp_portrait_tools.enable_photocraft_agents` now set it. **To check on Fedora:** that step, the white
+   tray icon and the app-menu icon after an update.
+   Also check there: the **SAM 3 skin mask** (`install.sh --sam3-mask`, tested in WSL Ubuntu on 2026-12-25) on photos
+   with lace, tattoos and a turned head, and Get Image/Send Layers while its models are loaded.
 4. **Live check of the tray's Reload, Force Restart and Quit** on Linux (covered by `test_desktop_host`
    with a fake platform). **Restart** was verified live on 2026-11-21: drain, launcher relaunch from the
    installed wrapper, and a fresh window back on Skin Tools.

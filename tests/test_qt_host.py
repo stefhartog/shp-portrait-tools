@@ -93,6 +93,30 @@ class ProcessIdentityTests(unittest.TestCase):
 
 
 @unittest.skipIf(Q is None, SKIP)
+class IconInkTests(unittest.TestCase):
+    def ink(self, tray, desktop, scheme):
+        app()
+        with patch.dict(os.environ, XDG_CURRENT_DESKTOP=desktop), patch.object(Q, "desktop_scheme", return_value=scheme):
+            return Q.qt_ink(tray)
+
+    def test_gnome_tray_is_white_and_otherwise_the_desktop_setting_decides(self):
+        for scheme in ("dark", "light", None):
+            self.assertEqual(self.ink(True, "GNOME", scheme), "white")
+            self.assertEqual(self.ink(True, "ubuntu:GNOME", scheme), "white")
+        for tray, desktop in ((False, "GNOME"), (True, "KDE"), (False, "KDE")):
+            self.assertEqual(self.ink(tray, desktop, "dark"), "white")
+            self.assertEqual(self.ink(tray, desktop, "light"), "black")
+        self.assertIn(self.ink(True, "KDE", None), ("white", "black"))
+
+    def test_desktop_scheme_reads_gsettings_and_survives_its_absence(self):
+        for output, expected in (("'prefer-dark'\n", "dark"), ("'prefer-light'\n", "light"), ("'default'\n", None), ("", None)):
+            with patch.object(Q.subprocess, "run", return_value=Mock(stdout=output)):
+                self.assertEqual(Q.desktop_scheme(), expected)
+        with patch.object(Q.subprocess, "run", side_effect=FileNotFoundError):
+            self.assertIsNone(Q.desktop_scheme())
+
+
+@unittest.skipIf(Q is None, SKIP)
 class InvokerTests(unittest.TestCase):
     def test_worker_calls_run_on_the_gui_thread_and_return_results_or_errors(self):
         app()

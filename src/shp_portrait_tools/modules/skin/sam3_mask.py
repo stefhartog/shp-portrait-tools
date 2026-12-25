@@ -1,13 +1,13 @@
-"""Optional "Proposed" skin mask: BiRefNet person cut-out minus Sapiens2's non-skin, with the face mesh features plus
+"""The SAM 3 skin mask, the default when its add-on is installed: BiRefNet person cut-out minus Sapiens2's non-skin, with the face mesh features plus
 a SAM 3 fallback for turned heads, Sapiens2's mouth, SAM 3's whole nose (in place of the nostril detector) and
 SAM 3 tattoos. Ported from the skin lab (shp-skinlab,
-skin_lab.py "Proposed" column), where it beat the standard mask on lace, swimsuits, stockings and dim skin.
+skin_lab.py "Proposed" column), where it beat the Classic mask on lace, swimsuits, stockings and dim skin.
 
 It returns the same parts as skin_mask.skin_mask() ({"skin", "A", "features", "colour", "rect"}), so the feature and
 colour flags, feather, colour range, light range and edge protection keep applying downstream unchanged.
 
-Needs the optional `proposed-mask` extra (PyTorch, transformers; Windows only for now) and the three models in the
-Hugging Face cache (`python -m shp_portrait_tools.fetch_models --proposed`). The app never downloads them itself:
+Needs the optional `sam3-mask` extra (PyTorch, transformers) and the three models in the
+Hugging Face cache (`python -m shp_portrait_tools.fetch_models --sam3`). The app never downloads them itself:
 models load with local_files_only, lazily on first use, and stay loaded (about 5 GB of GPU memory).
 
 Licences: BiRefNet MIT; Sapiens2 and SAM 3 are Meta licences each user accepts when downloading (see MODELS.md).
@@ -81,15 +81,15 @@ def availability():
     """(available, reason) for Settings & Info. Imports nothing heavy."""
     packages = missing_packages()
     if packages:
-        return False, ("Proposed mask add-on not installed (missing " + ", ".join(packages) +
-                       "). Install the proposed-mask extra; see MODELS.md.")
+        return False, ("SAM 3 skin mask add-on not installed (missing " + ", ".join(packages) +
+                       "). Run the Tools installer again with --sam3-mask (Linux) or -Sam3Mask (Windows); see MODELS.md.")
     try:
         models = missing_models()
     except Exception as error:
-        return False, f"Cannot check the proposed-mask models: {error}"
+        return False, f"Cannot check the SAM 3 skin mask models: {error}"
     if models:
-        return False, ("Proposed mask models not downloaded: " + ", ".join(models) +
-                       ". Run `python -m shp_portrait_tools.fetch_models --proposed`; see MODELS.md.")
+        return False, ("SAM 3 skin mask models not downloaded: " + ", ".join(models) +
+                       ". Run `python -m shp_portrait_tools.fetch_models --sam3`; see MODELS.md.")
     return True, ""
 
 
@@ -135,7 +135,7 @@ PRELOAD = {"state": "idle", "error": None}  # idle, loading, ready or failed; fo
 
 
 def preload():
-    """Load the resident models before the first image (Skin Tools start, or choosing Proposed). Holds the image
+    """Load the resident models before the first image (Skin Tools start, or choosing SAM 3). Holds the image
     lock, so a mask asked for meanwhile waits for the models instead of loading them a second time."""
     with _LOCK:
         if all(name in _MODELS for name in MODEL_NAMES):
@@ -216,7 +216,7 @@ def sapiens_groups(work_rgb, rect):
 
 
 def mediapipe_groups(work_rgb, rect):
-    """The standard mask's MediaPipe selfie multiclass segmenter as group probabilities (letterboxed 256 x 256 run on
+    """The Classic mask's MediaPipe selfie multiclass segmenter as group probabilities (letterboxed 256 x 256 run on
     rect), at working size; outside the crop counts as background."""
     h, w = work_rgb.shape[:2]
     x0, y0, x1, y1 = rect
@@ -320,7 +320,7 @@ def refined_A(img_u8, skin_work, backend):
     pad = int(0.02 * max(h, w))
     rect = [max(0, xs.min() - pad), max(0, ys.min() - pad), min(w, xs.max() + 1 + pad), min(h, ys.max() + 1 + pad)]
     x0, y0, x1, y1 = rect
-    full[y0:y1, x0:x1] = K._refine_crop(prob[y0:y1, x0:x1], img_u8[y0:y1, x0:x1], "Proposed mask", backend)
+    full[y0:y1, x0:x1] = K._refine_crop(prob[y0:y1, x0:x1], img_u8[y0:y1, x0:x1], "SAM 3 mask", backend)
     return full, rect
 
 
@@ -394,7 +394,7 @@ def sam3_nose(img_u8, face, face_info, S):
 
 def skin_mask(img_u8, face_info, face, box, S, use_features=True, use_colour=True, colour_lo=3.5, colour_hi=6.0,
               use_nostrils=True, *, backend="cpu"):
-    """The Proposed mask's parts for the BGR image img_u8, in the same form as skin_mask.skin_mask().
+    """The SAM 3 mask's parts for the BGR image img_u8, in the same form as skin_mask.skin_mask().
     face_info is the face mesh (as there); face is the subject's YuNet row (full-resolution px) or None; box the
     person box; S the subject scale."""
     with _LOCK:
@@ -405,19 +405,19 @@ def skin_mask(img_u8, face_info, face, box, S, use_features=True, use_colour=Tru
 def _skin_mask(img_u8, face_info, face, box, S, use_features, use_colour, colour_lo, colour_hi, use_nostrils, backend):
     h, w = img_u8.shape[:2]
     k = min(1.0, WORK_LONG_SIDE / max(h, w))
-    with progress.detail_stage("Proposed mask: working copy"):
+    with progress.detail_stage("SAM 3 mask: working copy"):
         rgb = cv2.cvtColor(img_u8, cv2.COLOR_BGR2RGB)
         work = cv2.resize(rgb, (round(w * k), round(h * k)), interpolation=cv2.INTER_AREA) if k < 1 else rgb
-    with progress.detail_stage("Proposed mask: person cut-out (BiRefNet)"):
+    with progress.detail_stage("SAM 3 mask: person cut-out (BiRefNet)"):
         person = birefnet_person(work) > 0.5
     fallback_box = None if box is None else tuple(v * k for v in box)
-    with progress.detail_stage("Proposed mask: body parts (Sapiens2)"):
+    with progress.detail_stage("SAM 3 mask: body parts (Sapiens2)"):
         sapiens_rect = aspect_rect(person_rect(work.shape, person, 1.1, fallback_box), work.shape, 768 / 1024)
         sap = sapiens_groups(work, sapiens_rect)
-    with progress.detail_stage("Proposed mask: second opinion where unsure (MediaPipe)"):
+    with progress.detail_stage("SAM 3 mask: second opinion where unsure (MediaPipe)"):
         mp = mediapipe_groups(work, person_rect(work.shape, person, 1.15, fallback_box))
         nonskin = gated_nonskin(sap, mp)
-    with progress.detail_stage("Proposed mask: person minus non-skin, clean-up"):
+    with progress.detail_stage("SAM 3 mask: person minus non-skin, clean-up"):
         skin_work = clean_small_blobs(person & ~nonskin)
     A, rect = refined_A(img_u8, skin_work, backend)
 
@@ -427,26 +427,26 @@ def _skin_mask(img_u8, face_info, face, box, S, use_features, use_colour, colour
         with progress.detail_stage("Facial feature mask"):
             feats = K.feature_mask(img_u8.shape, face_info, S)
     if use_nostrils:
-        with progress.detail_stage("Proposed mask: nose (SAM 3)"):
+        with progress.detail_stage("SAM 3 mask: nose (SAM 3)"):
             nose = sam3_nose(img_u8, face, face_info, S)
         if nose is not None:
             feats = np.maximum(feats, nose)
         elif face_detected:
             with progress.detail_stage("Nostril detection and mask"):
                 feats = np.maximum(feats, K.nostril_mask(img_u8, face_info, S))
-    with progress.detail_stage("Proposed mask: encode image (SAM 3)"):
+    with progress.detail_stage("SAM 3 mask: encode image (SAM 3)"):
         sam = Sam3Image(work)
     if use_features and not face_detected and face is not None:
-        with progress.detail_stage("Proposed mask: turned-head features (SAM 3)"):
+        with progress.detail_stage("SAM 3 mask: turned-head features (SAM 3)"):
             turned = sam3_face_features(sam, face, k, work.shape, (h, w))
             if turned is not None:
                 feats = np.maximum(feats, turned)
     if use_features:
-        with progress.detail_stage("Proposed mask: mouth (Sapiens2)"):
+        with progress.detail_stage("SAM 3 mask: mouth (Sapiens2)"):
             mouth = sap["mouth"] > 0.5
             if mouth.any():
                 feats = np.maximum(feats, grow_feather(upscale(mouth, (h, w)), S / D.IPD_MM))
-    with progress.detail_stage("Proposed mask: tattoos (SAM 3)"):
+    with progress.detail_stage("SAM 3 mask: tattoos (SAM 3)"):
         tattoo = np.zeros(work.shape[:2], bool)
         for m in sam.instances("tattoo", SAM3_TATTOO_THRESHOLD):
             tattoo |= m

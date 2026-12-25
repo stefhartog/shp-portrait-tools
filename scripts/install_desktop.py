@@ -75,6 +75,16 @@ def desktop_config(path, models, exiftool=None):
     return json.dumps(config, indent=2) + "\n" if changed else text
 
 
+def refresh_icon_cache(hicolor):
+    """Make GTK notice the new icons: it trusts an existing cache until the hicolor folder itself changes."""
+    if (hicolor / "icon-theme.cache").exists():
+        for tool in ("gtk-update-icon-cache", "gtk4-update-icon-cache"):
+            # -t: a user's hicolor folder has no index.theme.
+            if shutil.which(tool) and not subprocess.run([tool, "-f", "-t", str(hicolor)], capture_output=True).returncode:
+                return
+    os.utime(hicolor)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--models", type=Path, help="existing ONNX model directory (read-only; not copied)")
@@ -153,8 +163,9 @@ def main():
     shortcut.chmod(0o755)
     if shutil.which("desktop-file-validate"):
         subprocess.run(["desktop-file-validate", str(application), str(shortcut)], check=True)
+    refresh_icon_cache(data / "icons" / "hicolor")
     if shutil.which("update-desktop-database"):
-        subprocess.run(["update-desktop-database", str(application.parent)], check=True)
+        subprocess.run(["update-desktop-database", str(application.parent)])
     if shutil.which("gio"):
         trusted = subprocess.run(["gio", "set", str(shortcut), "metadata::trusted", "true"], capture_output=True, text=True)
         if trusted.returncode:

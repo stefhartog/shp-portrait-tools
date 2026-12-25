@@ -215,6 +215,27 @@ def agents_enabled(settings_dir):
                                                and "connectAgents" not in prefs))
 
 
+def enable_agents_command():
+    """The command that lets PhotoCraft's ordinary window accept agents, ready to paste in a terminal."""
+    if sys.platform == "win32":
+        return f'& "{Path(sys.prefix) / "Scripts" / "python.exe"}" -m shp_portrait_tools.enable_photocraft_agents'
+    return f'"{Path(sys.prefix) / "bin" / "python"}" -m shp_portrait_tools.enable_photocraft_agents'
+
+
+def agents_off_hint(environ=None):
+    """Why PhotoCraft's ordinary window does not accept agents and how to fix it; "" when its saved preferences allow
+    it or there are none. A fresh PhotoCraft saves `connectAgents = false` and its dialog cannot change that."""
+    environ = os.environ if environ is None else environ
+    folders = photocraft_settings_dirs({k: v for k, v in environ.items() if k != "PHOTOCRAFT_CONFIG_DIR"})
+    if not folders or not _integrations(folders[0]) or agents_enabled(folders[0]):
+        return ""
+    if _integrations(folders[0]).get("allowAgentControl", True) is False:
+        return (f"Agent control is turned off in PhotoCraft (allowAgentControl = false in "
+                f"{folders[0] / 'config.toml'}). ")
+    return ("PhotoCraft does not accept agents yet, and its Preferences cannot turn this on. Quit PhotoCraft, run "
+            f"this in a terminal, then start PhotoCraft again: {enable_agents_command()} . ")
+
+
 def _redact(value, secret):
    if isinstance(value, str):
        return value.replace(secret, "[redacted]") if secret else value
@@ -248,6 +269,9 @@ class Client:
         try:
             token = self.token_file.read_text(encoding="utf-8").strip()
         except OSError as e:
+            hint = agents_off_hint()
+            if hint:
+                raise ControlError(f"{hint}(The older control-server setup has no control token either.)") from e
             raise ControlError(f"no control token at {self.token_file}: {e}") from e
         try:
             self._sock = socket.create_connection((self.host, self.port), timeout=self.timeout)
@@ -594,14 +618,16 @@ class Bridge:
             if process.poll() is not None and process.returncode != 0:
                 raise ControlError(f"PhotoCraft exited before accepting agents; see {log_path}")
             time.sleep(0.25)
-        raise ControlError("PhotoCraft started but does not accept agents; turn on agents in Preferences › "
-                           "AI Integrations (or the ArtCraft Launcher's AI agents switch). No process was stopped.")
+        raise ControlError("PhotoCraft started but does not accept agents. " + (agents_off_hint() or
+                           "If you use the ArtCraft Launcher, turn on its AI agents switch; otherwise see "
+                           "Preferences › AI Integrations for the reason. ") + "No process was stopped.")
 
     def _launch_windows(self):
         if os.environ.get("SHP_PC_VERIFY_FLATPAK") is not None:
             raise ControlError("PhotoCraft Flatpak verification is not available on Windows")
         if not self.token_file.is_file():
-            raise ControlError("create a private PhotoCraft control token file before launching; see Windows setup")
+            raise ControlError(agents_off_hint() or
+                               "create a private PhotoCraft control token file before launching; see Windows setup")
         self.config_dir.mkdir(parents=True, exist_ok=True)
         with file_lock(self.config_dir / "photocraft-launch.lock", timeout=40):
             try:

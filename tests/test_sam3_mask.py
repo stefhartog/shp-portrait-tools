@@ -1,5 +1,5 @@
-"""The optional Proposed skin mask: its non-model steps, the orchestration with stubbed models, and the fallback to the
-standard mask. The models themselves are exercised by hand in the proposed-mask environment (see MODELS.md)."""
+"""The SAM 3 skin mask: its non-model steps, the orchestration with stubbed models, and the fallback to the
+Classic mask. The models themselves are exercised by hand in the sam3-mask environment (see MODELS.md)."""
 
 import json
 import tempfile
@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from shp_portrait_tools.modules.skin import proposed_mask as P
+from shp_portrait_tools.modules.skin import sam3_mask as P
 from shp_portrait_tools.modules.skin import ui_server as U
 
 
@@ -62,7 +62,7 @@ class StepTests(unittest.TestCase):
             ok, reason = P.availability()
         self.assertFalse(ok)
         self.assertIn("facebook/sam3", reason)
-        self.assertIn("--proposed", reason)
+        self.assertIn("--sam3", reason)
 
 
 class PipelineTests(unittest.TestCase):
@@ -149,32 +149,39 @@ class FallbackAndSettingTests(unittest.TestCase):
         self.t = {"face_info": None, "face": None, "kp": None, "sc": None}
         self.standard = {"skin": "std"}
 
-    def generate(self, method, available=(True, ""), proposed=None, error=None):
-        def proposed_call(*args, **kwargs):
+    def generate(self, method, available=(True, ""), sam3=None, error=None):
+        def sam3_call(*args, **kwargs):
             if error:
                 raise error
-            return proposed
+            return sam3
 
         with patch.object(U.M, "person_box", return_value=(0, 0, 10, 10)), \
                 patch.object(U.K, "skin_mask", return_value=self.standard), \
                 patch.object(P, "availability", return_value=available), \
-                patch.object(P, "skin_mask", side_effect=proposed_call), \
+                patch.object(P, "skin_mask", side_effect=sam3_call), \
                 patch("builtins.print"):
             return U.generate_skin_mask(np.zeros((10, 10, 3), np.uint8), self.t, 50.0, method)
 
-    def test_standard_is_default_and_proposed_falls_back_with_a_note(self):
-        self.assertEqual(self.generate("standard"), (self.standard, "standard", None))
-        self.assertEqual(self.generate("proposed", proposed={"skin": "pro"}), ({"skin": "pro"}, "proposed", None))
-        res, used, note = self.generate("proposed", available=(False, "add-on missing"))
-        self.assertEqual((res, used), (self.standard, "standard"))
+    def test_sam3_falls_back_to_classic_with_a_note(self):
+        self.assertEqual(self.generate("classic"), (self.standard, "classic", None))
+        self.assertEqual(self.generate("sam3", sam3={"skin": "pro"}), ({"skin": "pro"}, "sam3", None))
+        res, used, note = self.generate("sam3", available=(False, "add-on missing"))
+        self.assertEqual((res, used), (self.standard, "classic"))
         self.assertIn("add-on missing", note)
-        res, used, note = self.generate("proposed", error=RuntimeError("CUDA out of memory"))
-        self.assertEqual((res, used), (self.standard, "standard"))
+        res, used, note = self.generate("sam3", error=RuntimeError("CUDA out of memory"))
+        self.assertEqual((res, used), (self.standard, "classic"))
         self.assertIn("CUDA out of memory", note)
 
-    def test_method_setting_is_validated_stored_and_defaults_to_standard(self):
-        self.assertEqual(U.mask_method_setting({}), "standard")
-        self.assertEqual(U.mask_method_setting({"skin_mask_method": "proposed"}), "proposed")
+    def test_method_setting_is_validated_stored_and_defaults_to_sam3(self):
+        self.assertEqual(U.mask_method_setting({}), "sam3")
+        for saved, current in (("sam3", "sam3"), ("classic", "classic"), ("proposed", "sam3"), ("standard", "classic")):
+            self.assertEqual(U.mask_method_setting({"skin_mask_method": saved}), current)
+        with patch.object(P, "missing_packages", return_value=["torch"]):  # quiet unless SAM 3 was asked for
+            self.assertEqual(U.active_mask_method({}), "classic")
+            self.assertEqual(U.active_mask_method({"skin_mask_method": "sam3"}), "sam3")
+        with patch.object(P, "missing_packages", return_value=[]):
+            self.assertEqual(U.active_mask_method({}), "sam3")
+            self.assertEqual(U.active_mask_method({"skin_mask_method": "classic"}), "classic")
         with self.assertRaises(ValueError):
             U.mask_method_setting({"skin_mask_method": "magic"})
         with tempfile.TemporaryDirectory() as folder:
@@ -182,11 +189,13 @@ class FallbackAndSettingTests(unittest.TestCase):
             settings.write_text(json.dumps({"layer_transfer": {"format": "png", "exclude_opaque_alpha": True},
                                             "mask_placement": "folder"}))
             with patch.object(U, "GLOBAL_SETTINGS", settings), patch.object(U, "PRESETS", Path(folder) / "p.json"), \
-                    patch.object(U, "preload_proposed_mask") as preload:
-                saved = U.api_global_settings({"skin_mask_method": "proposed"})
-                preload.assert_called_once_with("proposed")
-                self.assertEqual(saved["skin_mask_method"], "proposed")
-                self.assertEqual(json.loads(settings.read_text())["skin_mask_method"], "proposed")
+                    patch.object(U, "preload_sam3_mask") as preload:
+                saved = U.api_global_settings({"skin_mask_method": "sam3"})
+                preload.assert_called_once_with("sam3")
+                self.assertEqual(saved["skin_mask_method"], "sam3")
+                self.assertEqual(json.loads(settings.read_text())["skin_mask_method"], "sam3")
+                settings.write_text(json.dumps({**json.loads(settings.read_text()), "skin_mask_method": "proposed"}))
+                self.assertEqual(U.read_global_settings()["skin_mask_method"], "sam3")
                 with self.assertRaises(ValueError):
                     U.api_global_settings({"skin_mask_method": "magic"})
 
@@ -210,27 +219,28 @@ class FallbackAndSettingTests(unittest.TestCase):
                 P.preload()
             self.assertEqual(P.PRELOAD, {"state": "failed", "error": "CUDA out of memory"})
 
-    def test_server_preloads_in_the_background_only_for_an_available_proposed_mask(self):
+    def test_server_preloads_in_the_background_only_for_an_available_sam3_mask(self):
         with patch.object(P, "preload") as preload, patch.object(P, "availability", return_value=(True, "")), \
                 patch("builtins.print"):
-            self.assertIsNone(U.preload_proposed_mask("standard"))
-            U.preload_proposed_mask("proposed").join(5)
+            self.assertIsNone(U.preload_sam3_mask("classic"))
+            U.preload_sam3_mask("sam3").join(5)
             preload.assert_called_once_with()
         with patch.object(P, "preload") as preload, \
                 patch.object(P, "availability", return_value=(False, "add-on missing")), patch("builtins.print"):
-            U.preload_proposed_mask("proposed").join(5)
+            U.preload_sam3_mask("sam3").join(5)
             preload.assert_not_called()
         with patch.object(P, "preload", side_effect=RuntimeError("no GPU")), \
                 patch.object(P, "availability", return_value=(True, "")), patch("builtins.print") as printed:
-            U.preload_proposed_mask("proposed").join(5)  # logged, never raised into the server
+            U.preload_sam3_mask("sam3").join(5)  # logged, never raised into the server
             self.assertIn("no GPU", str(printed.call_args))
 
-    def test_fetch_proposed_without_the_extra_explains_instead_of_crashing(self):
+    def test_fetch_sam3_without_the_extra_explains_instead_of_crashing(self):
         from shp_portrait_tools import fetch_models as F
-        with patch.object(F, "fetch_onnx"), patch.object(F, "fetch_proposed", side_effect=ImportError("torch")), \
+        with patch.object(F, "fetch_onnx"), patch.object(F, "fetch_sam3", side_effect=ImportError("torch")), \
                 patch("builtins.print") as printed:
-            self.assertEqual(F.main(["--skip-pose", "--proposed"]), 1)
-        self.assertIn("proposed-mask extra", str(printed.call_args))
+            self.assertEqual(F.main(["--skip-pose", "--sam3"]), 1)
+            self.assertEqual(F.main(["--skip-pose", "--proposed"]), 1)  # its name in v0.3.0
+        self.assertIn("sam3-mask extra", str(printed.call_args))
 
 
 if __name__ == "__main__":

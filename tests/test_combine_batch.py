@@ -20,6 +20,11 @@ from shp_portrait_tools.modules.skin import ui_server as U, progress
 from shp_portrait_tools.shared.local_output import batch_output
 
 
+def setUpModule():
+    # Never load the real SAM 3 models of the computer running the tests.
+    unittest.enterModuleContext(patch.object(U, "active_mask_method", return_value="classic"))
+
+
 class BatchApiTests(unittest.TestCase):
     setUp = T.CombineApiTests.setUp
     close_server = T.CombineApiTests.close_server

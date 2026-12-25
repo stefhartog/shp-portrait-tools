@@ -62,7 +62,8 @@ DNB_LAYER_BACKEND = "cpu"
 SKIN_MASK_BACKEND = "cpu"
 FIXED_OPTIONS = False
 FIXED_TRANSFER = {"format": "png", "compressed": True, "opaque_alpha": False, "parallel": True}
-MASK_METHODS = ("standard", "proposed")  # Settings & Info; "proposed" needs the optional add-on (proposed_mask.py)
+MASK_METHODS = ("sam3", "classic")  # Settings & Info; "sam3" needs its add-on (sam3_mask.py), else "classic" is used
+OLD_MASK_METHODS = {"proposed": "sam3", "standard": "classic"}  # names saved before 2026-12-25
 CUDA_UNAVAILABLE_REASON = None
 
 
@@ -86,62 +87,76 @@ def apply_request_policy(path, request):
 
 
 def mask_method_setting(settings):
-    method = settings.get("skin_mask_method", "standard")
+    """The chosen method: SAM 3 unless Classic was picked."""
+    method = settings.get("skin_mask_method", "sam3")
+    if isinstance(method, str):
+        method = OLD_MASK_METHODS.get(method, method)
     if method not in MASK_METHODS:
-        raise ValueError("skin mask method must be standard or proposed")
+        raise ValueError("skin mask method must be sam3 or classic")
     return method
 
 
-def proposed_mask_status():
-    from . import proposed_mask
-    available, reason = proposed_mask.availability()
-    return {"available": available, "reason": reason, "models": proposed_mask.PRELOAD["state"]}
+def active_mask_method(settings):
+    """The method for the next photo. Never having chosen one on a computer without the add-on simply means Classic,
+    with no warning on every photo; an explicit SAM 3 choice still explains why it cannot be used."""
+    method = mask_method_setting(settings)
+    if method == "sam3" and "skin_mask_method" not in settings:
+        from . import sam3_mask
+        if sam3_mask.missing_packages():
+            return "classic"
+    return method
 
 
-def preload_proposed_mask(method):
-    """With Proposed chosen, load its models in the background so the first Get Image does not wait for them."""
-    if method != "proposed":
+def sam3_mask_status():
+    from . import sam3_mask
+    available, reason = sam3_mask.availability()
+    return {"available": available, "reason": reason, "models": sam3_mask.PRELOAD["state"]}
+
+
+def preload_sam3_mask(method):
+    """With SAM 3 chosen, load its models in the background so the first Get Image does not wait for them."""
+    if method != "sam3":
         return None
 
     def run():
         try:
-            from . import proposed_mask
-            available, reason = proposed_mask.availability()
+            from . import sam3_mask
+            available, reason = sam3_mask.availability()
             if not available:
-                print(f"Proposed mask models not preloaded: {reason}", flush=True)
+                print(f"SAM 3 skin mask models not preloaded: {reason}", flush=True)
                 return
             started = time.perf_counter()
-            proposed_mask.preload()
-            print(f"Proposed mask models loaded in {time.perf_counter() - started:.1f}s", flush=True)
+            sam3_mask.preload()
+            print(f"SAM 3 skin mask models loaded in {time.perf_counter() - started:.1f}s", flush=True)
         except Exception as error:
-            print(f"Proposed mask models not preloaded: {error}", flush=True)
+            print(f"SAM 3 skin mask models not preloaded: {error}", flush=True)
 
-    thread = threading.Thread(target=run, name="proposed-mask-preload", daemon=True)
+    thread = threading.Thread(target=run, name="sam3-mask-preload", daemon=True)
     thread.start()
     return thread
 
 
 def generate_skin_mask(raw8, t, S, method):
-    """The shared mask's parts with the chosen method. The Proposed method falls back to the standard one, with a
-    note, when its add-on or models are missing or it fails; the standard method stays the default."""
+    """The shared mask's parts with the chosen method. The SAM 3 method falls back to the Classic one, with a
+    note, when its add-on or models are missing or it fails."""
     backend = {"backend": SKIN_MASK_BACKEND} if SKIN_MASK_BACKEND == "cuda" else {}
     box = M.person_box(t, raw8.shape)
     note = None
-    if method == "proposed":
-        from . import proposed_mask
-        available, reason = proposed_mask.availability()
+    if method == "sam3":
+        from . import sam3_mask
+        available, reason = sam3_mask.availability()
         if available:
             try:
-                res = progress.detailed_call("Generating shared skin mask (Proposed)", proposed_mask.skin_mask,
+                res = progress.detailed_call("Generating shared skin mask (SAM 3)", sam3_mask.skin_mask,
                                              raw8, t["face_info"], t.get("face"), box, S, **backend)
-                return res, "proposed", None
-            except Exception as error:  # report, then keep working with the standard mask
-                note = f"Proposed skin mask failed ({type(error).__name__}: {error}); the standard mask was used."
+                return res, "sam3", None
+            except Exception as error:  # report, then keep working with the Classic mask
+                note = f"SAM 3 skin mask failed ({type(error).__name__}: {error}); the Classic mask was used."
         else:
-            note = f"Proposed skin mask unavailable; the standard mask was used. {reason}"
+            note = f"SAM 3 skin mask unavailable; the Classic mask was used. {reason}"
         print(note, flush=True)
-    res = progress.detailed_call("Generating shared skin mask", K.skin_mask, raw8, t["face_info"], box, S, **backend)
-    return res, "standard", note
+    res = progress.detailed_call("Generating shared skin mask (Classic)", K.skin_mask, raw8, t["face_info"], box, S, **backend)
+    return res, "classic", note
 
 
 def configure_processing_backends(settings):
@@ -865,7 +880,7 @@ def finish_loaded_image(path, img, source_img, raw8, mode, icc_out, source_icc,
     if t is not None and t["S"] is not None:
         S, conf, desc, centre = t["S"], t["conf"], t["desc"], t["centre"]
         mask_started = time.perf_counter()
-        res, mask_method, mask_note = generate_skin_mask(raw8, t, S, mask_method_setting(read_global_settings()))
+        res, mask_method, mask_note = generate_skin_mask(raw8, t, S, active_mask_method(read_global_settings()))
         masks = {"A": res["A"], "features": res["features"], "colour": res["colour"]}
         seen, pbox = t["seen"], M.person_box(t, raw8.shape)
         mask_pct = round(100 * float((res["skin"] > 0.5).mean()), 1)
@@ -1962,7 +1977,9 @@ def read_global_settings():
             raise ValueError("mask placement must be folder or layers")
         if settings.get("source_editor", "photocraft") not in EDITORS:
             raise ValueError("source editor must be photoshop, photocraft or standalone")
-        mask_method_setting(settings)
+        method = mask_method_setting(settings)
+        if "skin_mask_method" in settings:
+            settings["skin_mask_method"] = method  # current names for older saved ones
         backend = processing_service.dnb_backend_settings(settings)
         if migrate:
             write_global_settings(settings)
@@ -2024,7 +2041,7 @@ def api_global_settings(req):
         settings["pose"] = pose_config
         write_global_settings(settings)
     if "skin_mask_method" in req:
-        preload_proposed_mask(settings["skin_mask_method"])
+        preload_sam3_mask(settings["skin_mask_method"])
     return {**settings, "active_dnb_layer_backend": DNB_LAYER_BACKEND, "active_skin_mask_backend": SKIN_MASK_BACKEND}
 
 
@@ -2125,7 +2142,7 @@ class Handler(BrowserHandler, BaseHTTPRequestHandler):
                 return self.send(200, json.dumps({**effective_options(read_global_settings()), "photocraft_launch_available": sys.platform == "win32",
                                                   "active_dnb_layer_backend": DNB_LAYER_BACKEND,
                                                   "active_skin_mask_backend": SKIN_MASK_BACKEND,
-                                                  "proposed_mask": proposed_mask_status(),
+                                                  "sam3_mask": sam3_mask_status(),
                                                   "cuda_unavailable_reason": CUDA_UNAVAILABLE_REASON}).encode(), "application/json")
             except (OSError, ValueError) as error:
                 return self.send(400, json.dumps({"error": str(error)}).encode(), "application/json")
@@ -2217,7 +2234,7 @@ def main():
     FIXED_OPTIONS = not a.development_options
     configure_processing_backends(settings)
     try:
-        preload_proposed_mask(mask_method_setting(settings))
+        preload_sam3_mask(active_mask_method(settings))
     except ValueError:
         pass
     srv = BrowserServer(("127.0.0.1", a.port), Handler, close_with_ui=a.close_with_ui,

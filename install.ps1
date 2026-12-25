@@ -13,12 +13,14 @@ Run it again to update to the newest release. It:
   3. downloads the release's source into the install folder (default %LOCALAPPDATA%\Programs\shp-portrait-tools);
   4. installs Python 3.13 and the locked dependencies with uv;
   5. downloads and verifies the models (see MODELS.md; they are not redistributed by this project);
-  6. writes launcher.json if there is none, adds a Start Menu shortcut (never replacing an existing one) and starts Tools.
+  6. writes launcher.json if there is none and adds a Start Menu shortcut (never replacing an existing one);
+  7. lets PhotoCraft, if it is installed, accept agents so Tools can connect to it (one setting in its config.toml,
+     with a backup; skip with -NoPhotoCraft) and starts Tools.
 Settings, presets and models live in %LOCALAPPDATA% / %APPDATA%\shp-portrait-tools and survive updates.
 
--ProposedMask also installs the optional Proposed skin mask (PyTorch, about 3-4 GB, plus BiRefNet, Sapiens2 and SAM 3
+It asks whether to add the SAM 3 skin mask, recommended and the default once installed (PyTorch, about 3-4 GB, plus BiRefNet, Sapiens2 and SAM 3
 from Hugging Face, about 9 GB; Meta licences, see MODELS.md). SAM 3 is gated: accept its licence at
-https://huggingface.co/facebook/sam3 and log in when asked. Later updates keep the add-on once it is installed.
+https://huggingface.co/facebook/sam3 and log in when asked. -Sam3Mask or -NoSam3Mask answers in advance; later updates keep the answer.
 #>
 [CmdletBinding()]
 param(
@@ -26,8 +28,11 @@ param(
     [string]$InstallDir = $(if ($env:SHP_TOOLS_INSTALL_DIR) { $env:SHP_TOOLS_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA "Programs\shp-portrait-tools" }),
     [switch]$Desktop,
     [switch]$NoLaunch,
+    [switch]$NoPhotoCraft,
     [switch]$SkipGpuCheck,
-    [switch]$ProposedMask,
+    [Alias("ProposedMask")]   # its name in v0.3.0
+    [switch]$Sam3Mask,
+    [switch]$NoSam3Mask,
     # Development: install from a local checkout (its tracked files via git) instead of a GitHub release.
     [string]$SourceDir,
     [string]$SourceRef = "HEAD"
@@ -39,6 +44,8 @@ $Repo = "stefhartog/shp-portrait-tools"
 $Marker = ".shp-portrait-tools-install"
 $MinMemoryMiB = 7800   # 8 GB cards report slightly under 8192 MiB
 $MinDriver = 580       # CUDA 13 user-space libraries
+$Sam3MemoryMiB = 11500 # SAM 3 peaks at about 7 GB beside the rest of Tools; 12 GB cards report slightly under 12288
+$script:MemoryMiB = 0
 
 function Step($text) { Write-Host "==> $text" -ForegroundColor Cyan }
 function Fail($text) { Write-Host "ERROR: $text" -ForegroundColor Red; throw $text }
@@ -58,10 +65,40 @@ function Test-Gpu {
         [pscustomobject]@{ Name = $name; MemoryMiB = [int]$memory; Driver = $driver }
     })
     $best = $gpus | Sort-Object MemoryMiB -Descending | Select-Object -First 1
+    $script:MemoryMiB = $best.MemoryMiB
     $major = [int]($best.Driver.Split(".")[0])
     Write-Host "    GPU: $($best.Name), $([math]::Round($best.MemoryMiB / 1024, 1)) GB, driver $($best.Driver)"
     if ($best.MemoryMiB -lt $MinMemoryMiB) { Fail "SHP Portrait Tools needs an NVIDIA GPU with at least 8 GB of memory; $($best.Name) has $([math]::Round($best.MemoryMiB / 1024, 1)) GB." }
     if ($major -lt $MinDriver) { Fail "NVIDIA driver $($best.Driver) is too old; version $MinDriver or newer is needed (CUDA 13). Update it from https://www.nvidia.com/drivers." }
+}
+
+# Whether to add the SAM 3 skin mask: the option given, else what is already installed or was declined, else ask.
+function Select-Sam3 {
+    $script:AskedNo = $false
+    if ($NoSam3Mask) { return $false }
+    if ($Sam3Mask -or (Test-Path (Join-Path $InstallDir ".venv\Lib\site-packages\torch"))) { return $true }
+    if (Test-Path $sam3Declined) { return $false }
+    if (-not [Environment]::UserInteractive -or [Console]::IsInputRedirected) {
+        Write-Host "    SAM 3 skin mask not added (nobody to ask); run this again with -Sam3Mask to add it."
+        return $false
+    }
+    Step "Add the SAM 3 skin mask? (recommended)"
+    Write-Host @"
+    It finds skin much better than the basic Classic mask: lace, swimsuits, stockings, turned heads and tattoos.
+    It needs about 12 GB of extra disk space, and a free Hugging Face account to accept Meta's licence for SAM 3 at
+    https://huggingface.co/facebook/sam3 (you are asked to log in later in this installation).
+    Adding it accepts the licences of its models: BiRefNet (MIT), Sapiens2 and SAM 3 (Meta); see MODELS.md.
+    You can also add it later by running this installer with -Sam3Mask.
+"@
+    $yes = $true
+    if ($script:MemoryMiB -gt 0 -and $script:MemoryMiB -lt $Sam3MemoryMiB) {
+        Write-Host "    Your GPU has $($script:MemoryMiB) MiB of memory; 12 GB or more is advised for SAM 3." -ForegroundColor Yellow
+        $yes = $false
+    }
+    try { $answer = Read-Host "    Add SAM 3? [$(if ($yes) { 'Y/n' } else { 'y/N' })]" } catch { return $false }
+    if ($answer) { $yes = $answer -match '^\s*y' }
+    $script:AskedNo = -not $yes
+    return $yes
 }
 
 function Test-WebView2 {
@@ -143,6 +180,8 @@ $InstallDir = [IO.Path]::GetFullPath($InstallDir)
 Step "Checking the system"
 if ($SkipGpuCheck) { Write-Host "    GPU check skipped (-SkipGpuCheck): Skin Tools analysis needs an NVIDIA GPU." -ForegroundColor Yellow } else { Test-Gpu }
 Test-WebView2
+$sam3Declined = Join-Path $InstallDir ".venv\.sam3-mask-declined"   # .venv survives updates
+$withSam3 = Select-Sam3
 $script:Uv = Get-Uv
 $tag = Resolve-Tag
 Install-Source $tag
@@ -150,11 +189,11 @@ Install-Source $tag
 Step "Installing Python 3.13 and dependencies (first run downloads a few GB)"
 & $script:Uv python install 3.13 --no-bin   # managed Python only; no python3.13 shim on PATH
 if ($LASTEXITCODE -ne 0) { Fail "uv python install 3.13 failed." }
-# The optional Proposed skin mask: asked for now, or already installed (keep it on update).
-$withProposed = $ProposedMask -or (Test-Path (Join-Path $InstallDir ".venv\Lib\site-packages\torch"))
 $extras = @("--extra", "gpu")
-if ($withProposed) { $extras += @("--extra", "proposed-mask") }
+if ($withSam3) { $extras += @("--extra", "sam3-mask") }
 Invoke-Uv sync --locked @extras
+if ($withSam3) { Remove-Item $sam3Declined -ErrorAction SilentlyContinue }
+elseif ($script:AskedNo) { New-Item -ItemType File -Force $sam3Declined | Out-Null }
 
 $configPath = Join-Path $env:APPDATA "shp-portrait-tools\launcher.json"
 Step "Downloading and verifying models"
@@ -165,17 +204,17 @@ if (Test-Path $configPath) {
 }
 Invoke-Uv run --no-sync python -m shp_portrait_tools.fetch_models @modelArgs
 
-if ($withProposed) {
-    Step "Downloading the Proposed skin-mask models (accepting their licences; see MODELS.md)"
+if ($withSam3) {
+    Step "Downloading the SAM 3 skin-mask models (accepting their licences; see MODELS.md)"
     $hf = Join-Path $InstallDir ".venv\Scripts\hf.exe"
-    & $script:Uv --directory $InstallDir run --no-sync python -m shp_portrait_tools.fetch_models --skip-pose --proposed @modelArgs
+    & $script:Uv --directory $InstallDir run --no-sync python -m shp_portrait_tools.fetch_models --skip-pose --sam3 @modelArgs
     if ($LASTEXITCODE -ne 0 -and (Test-Path $hf)) {
         Write-Host "    SAM 3 needs a Hugging Face login: accept its licence at https://huggingface.co/facebook/sam3, then paste a read token." -ForegroundColor Yellow
         & $hf auth login
-        & $script:Uv --directory $InstallDir run --no-sync python -m shp_portrait_tools.fetch_models --skip-pose --proposed @modelArgs
+        & $script:Uv --directory $InstallDir run --no-sync python -m shp_portrait_tools.fetch_models --skip-pose --sam3 @modelArgs
     }
     if ($LASTEXITCODE -ne 0) {
-        Write-Host "    The Proposed skin-mask models are not complete; Tools uses the standard mask until they are. Run this installer again with -ProposedMask to retry." -ForegroundColor Yellow
+        Write-Host "    The SAM 3 skin-mask models are not complete; Tools uses the Classic mask until they are. Run this installer again to retry." -ForegroundColor Yellow
     }
 }
 
@@ -189,6 +228,16 @@ $shortcutArgs = @("scripts/install_windows_shortcut.py", "--repo", $InstallDir, 
 if ($Desktop) { $shortcutArgs += "--desktop" }
 & $script:Uv --directory $InstallDir run --no-sync python @shortcutArgs
 if ($LASTEXITCODE -ne 0) { Write-Host "    An existing shortcut was kept. If it points to another copy, remove it and run this again." -ForegroundColor Yellow }
+
+if (-not $NoPhotoCraft -and ((Test-Path (Join-Path $env:APPDATA "Photocraft")) -or (Test-Path "$env:ProgramFiles\PhotoCraft\photocraft.exe"))) {
+    Step "Letting PhotoCraft accept agents, so Tools can connect to it"
+    $python = Join-Path $InstallDir ".venv\Scripts\python.exe"
+    # Not redirected: with ErrorActionPreference Stop, Windows PowerShell would turn its message into an error.
+    & $python -m shp_portrait_tools.enable_photocraft_agents
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "    To connect PhotoCraft later, quit PhotoCraft and run:`n    & `"$python`" -m shp_portrait_tools.enable_photocraft_agents" -ForegroundColor Yellow
+    }
+}
 
 Write-Host ""
 Write-Host "SHP Portrait Tools $tag is installed in $InstallDir" -ForegroundColor Green

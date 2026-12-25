@@ -9,13 +9,11 @@ What has and has not been tried on Linux:
 
 - The app itself (window, tray, file pickers, Get Image from PhotoCraft) was checked live on Fedora on
   21 November 2026, installed from a checkout.
-- The installer was run on 25 December 2026 on Ubuntu under Windows (WSL): a v0.2.0 install, then an update to
-  v0.3.0. Tools' services started and used the GPU; the desktop window could not be tested there. It has **not been run
-  on Fedora yet**. If it fails, use [Install from a checkout](#5-alternative-install-from-a-checkout) and report the
-  message.
+- The installer was run on 25 December 2026 as a fresh install on Fedora 45 (Tools with PhotoCraft 0.24.6), and in
+  Ubuntu under Windows (WSL) as an install and an update. Updating on Fedora has not been recorded yet.
 
 **AI Fill** (Crop & Expand, Patch Fill) is a separate app with its own setup:
-[SHP AI Fill](https://github.com/stefhartog/shp-ai-fill). The optional **Proposed skin mask** is Windows-only.
+[SHP AI Fill](https://github.com/stefhartog/shp-ai-fill).
 
 ## 1. What you need
 
@@ -115,6 +113,21 @@ curl -LsSf https://github.com/stefhartog/shp-portrait-tools/releases/latest/down
 | `--install-dir DIR` | Install the app in another folder |
 | `--exiftool PATH` | Use this ExifTool |
 | `--no-launch` | Do not start Tools at the end |
+| `--sam3-mask`, `--no-sam3-mask` | Add or skip the [SAM 3 skin mask](#sam-3-skin-mask-recommended) without asking (newer than v0.3.0) |
+| `--no-photocraft` | Do not change PhotoCraft's settings (see [step 8](#8-optional-connect-photocraft); newer than v0.3.0) |
+
+### SAM 3 skin mask (recommended)
+
+Installers newer than v0.3.0 ask whether to add it. It finds skin much better than the Classic mask: lace, swimsuits,
+turned heads and tattoos. It needs about 12 GB more disk space and a GPU with 12 GB of memory or more (advised). Before
+you start:
+
+1. Make a free account at [huggingface.co](https://huggingface.co) and accept the licence on the
+   [SAM 3 page](https://huggingface.co/facebook/sam3).
+2. Create a **read** token under **Settings > Access Tokens**. The installer asks for it after installing the packages.
+
+If something fails, Tools still installs and uses the Classic mask; run the installer again to retry. If you said no,
+add it later with `--sam3-mask`. Details and licences: [MODELS.md](../MODELS.md#sam-3-skin-mask-birefnet--sapiens2--sam-3).
 
 Now try [one picture](#7-try-one-picture).
 
@@ -204,15 +217,24 @@ them elsewhere.
 
 **PhotoCraft 0.24.1 or newer, with Tools v0.3.0 or newer:** no special launch and no `launcher.json` changes.
 
-1. In PhotoCraft, turn on agents in **Preferences > AI Integrations**. Leave the automation read and write folders
-   empty, or set both to the same folder.
+1. **Let PhotoCraft accept agents.** A fresh PhotoCraft does not, and its Preferences cannot turn it on. The Tools
+   installer does this if PhotoCraft has been started once and is closed (installers newer than v0.3.0). Otherwise
+   quit PhotoCraft and run:
+
+   ```sh
+   ~/.local/share/shp-portrait-tools-app/.venv/bin/python -m shp_portrait_tools.enable_photocraft_agents
+   ```
+
+   With v0.3.0, quit PhotoCraft and set `connectAgents = true` under `[integrations]` in
+   `~/.config/photocraft/config.toml` yourself. In **Preferences > AI Integrations**, leave the automation read and
+   write folders empty, or set both to the same folder.
 2. Open a portrait in PhotoCraft.
 3. In Tools, set **Settings & Info > connection** to **PhotoCraft** and click **Get Image**, then **Send Layers**.
 
 Tools finds the open window through the `agent-connection.json` file PhotoCraft writes in its settings folder, and
 exchanges files in the `SHP Skin Tools` subfolder of PhotoCraft's agent folder (by default
 `Documents/ArtCraft/Agents/PhotoCraft`). SHP AI Fill can use the same window at the same time once it has its own
-support for this. This route was checked live on Windows; on Linux it has not been tried yet.
+support for this. This route has worked live on Windows and on Fedora.
 
 **Older PhotoCraft, or Tools v0.2.0:** start PhotoCraft with its control server on and give Tools the same settings.
 See README, [Older PhotoCraft versions](../README.md#older-photocraft-versions-control-server).
@@ -235,9 +257,12 @@ has not been re-checked with the current desktop window. Leave it out of a fresh
 | `xdg-user-dir` or Desktop folder error | Install `xdg-user-dirs`. If Desktop resolves to your home folder, run `scripts/install_desktop.py` yourself with `--desktop-dir` and another absolute folder. |
 | "Desktop window runtime unavailable" | Run the installer again (checkout: `uv sync --locked --extra gpu`). Meanwhile start `"$HOME/.local/bin/shp-photocraft-tools" --no-browser` and open `http://127.0.0.1:18760/`; a plain browser cannot open local files. |
 | "Missing Linux desktop dependency: libnspr4.so" | Install it: `sudo dnf install nss nspr` (Debian/Ubuntu: `sudo apt install libnss3 libnspr4`). Desktop installs normally have it. |
+| SAM 3 is not available in Settings & Info | The line under **skin mask** says what is missing. Run the installer again with `--sam3-mask`. |
 | No tray icon | Enable the AppIndicator extension (step 3), then log out and in. |
 | Port already in use | Another Tools may still be running; quit it from its tray. |
-| PhotoCraft is not found | Check that agents are on in PhotoCraft and a document is open, and see the version note in step 8. |
+| PhotoCraft is not found, or "no control token" | PhotoCraft does not accept agents yet; do step 8.1. Also check that a document is open. |
+| PhotoCraft exits at start with "cannot resolve automation read root" | An older tool left `PHOTOCRAFT_*` variables behind, often in `~/.config/environment.d/`. Remove that file, then log out and in. |
+| Generic icon in the app menu (v0.3.0 or older) | Run `gtk-update-icon-cache -f -t ~/.local/share/icons/hicolor`, then log out and in if needed. |
 | Light-coloured file dialogs | Tools uses the desktop's own file chooser; check that `xdg-desktop-portal` and your desktop's portal package are installed. |
 
 Logs are in `~/.local/state/shp-portrait-tools/`: `skin.log` for processing, `desktop.log` for the window and

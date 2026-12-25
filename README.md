@@ -71,11 +71,30 @@ need validation. See [Photoshop setup and limitations](docs/photoshop.md) and th
 
 ### PhotoCraft connection
 
-**PhotoCraft 0.24.1 or newer:** turn on agents in PhotoCraft's **Preferences > AI Integrations** and open your
-document. In Tools choose **PhotoCraft** as the connection; Get Image and Send Layers then use that ordinary window.
-No special launch or `launcher.json` settings are needed. Leave PhotoCraft's automation read and write folders empty,
-or set both to the same folder. This was checked live on Windows (connection and Get Image); not yet on Linux.
-It needs Tools v0.3.0 or newer.
+**PhotoCraft 0.24.1 or newer, with Tools v0.3.0 or newer:** open your document in PhotoCraft and choose **PhotoCraft**
+as the connection in Tools; Get Image and Send Layers then use that ordinary window. No special launch or
+`launcher.json` settings are needed.
+
+PhotoCraft must accept agents first, and a **fresh PhotoCraft does not**: it saves `connectAgents = false`, which its
+Preferences cannot change (ticking "Allow Agent Control" or setting a Control Port is not enough). Installers newer
+than v0.3.0 turn it on, with a backup of PhotoCraft's `config.toml`; skip that with `--no-photocraft` (Linux) or
+`-NoPhotoCraft` (Windows). If you installed PhotoCraft later, reset its preferences, or it was open during the
+install, **quit PhotoCraft** and run:
+
+```sh
+~/.local/share/shp-portrait-tools-app/.venv/bin/python -m shp_portrait_tools.enable_photocraft_agents
+```
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\shp-portrait-tools\.venv\Scripts\python.exe" -m shp_portrait_tools.enable_photocraft_agents
+```
+
+With v0.3.0 or older, or to do it by hand: quit PhotoCraft, set `connectAgents = true` under `[integrations]` in
+`~/.config/photocraft/config.toml` (Windows: `%APPDATA%\Photocraft\config.toml`) and start PhotoCraft again.
+This lets programs running as you control PhotoCraft; they need the private token in its settings folder.
+
+In **Preferences > AI Integrations**, leave the automation read and write folders empty, or set both to the same
+folder. The connection has worked live on Windows and on Fedora.
 
 #### Older PhotoCraft versions (control server)
 
@@ -146,12 +165,16 @@ Options (a specific release, another folder, no launch at the end, and on Window
 at the top of [install.ps1](install.ps1) and [install.sh](install.sh). The installer never replaces an existing
 shortcut or launcher file it did not write; it says so and leaves it.
 
-### Proposed skin mask (optional, Windows)
+### SAM 3 skin mask (recommended)
 
-Optional on Windows: `-ProposedMask` adds an alternative skin mask (BiRefNet + Sapiens2 + SAM 3) that handles lace,
-swimsuits, stockings, turned heads and tattoos better. It needs about 12 GB more disk, about 5 GB of GPU memory, a
-Hugging Face login for the gated SAM 3, and accepting two Meta licences; see
-[MODELS.md](MODELS.md#optional-proposed-skin-mask-birefnet--sapiens2--sam-3-windows).
+The installer asks whether to add it, on Windows and Linux. It is the default skin mask once installed (BiRefNet +
+Sapiens2 + SAM 3) and handles lace, swimsuits, stockings, turned heads and tattoos better than the Classic mask, which
+Tools uses without it. It needs about 12 GB more disk, a GPU with 12 GB of memory or more (advised; it uses up to about
+7 GB), a Hugging Face login for the gated SAM 3, and accepting two Meta licences; see
+[MODELS.md](MODELS.md#sam-3-skin-mask-birefnet--sapiens2--sam-3).
+
+To answer in advance, or to add it later, run the installer with `--sam3-mask` (Linux) or `-Sam3Mask` (Windows);
+`--no-sam3-mask` / `-NoSam3Mask` skips the question. Updates keep your answer. These options are newer than v0.3.0.
 
 ### Manual steps and older installs
 

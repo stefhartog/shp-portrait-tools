@@ -18,11 +18,17 @@ settings folder. The PhotoCraft bridge prefers that window whenever the file nam
 (checked at status, Get Image and Launch; never mid-send), with challenge authentication, PhotoCraft's
 own token and an exchange subfolder of PhotoCraft's agent folder (`SHP Skin Tools`; AI Fill: `SHP AI Fill`).
 Without it, the configured controlled instance (`launcher.json` `photocraft`, `SHP_PC_*`) works as before.
-Launch starts the ordinary app when its saved preferences enable agents. Details: [docs/windows-handoff.md](docs/windows-handoff.md).
+Launch starts the ordinary app when its saved preferences enable agents. A fresh PhotoCraft saves
+`integrations.connectAgents = false` with no control for it in its dialog; `shp_portrait_tools/enable_photocraft_agents.py`
+(run by both installers, opt out with `--no-photocraft`/`-NoPhotoCraft`) sets that key while PhotoCraft is closed, and
+`bridge.agents_off_hint()` names the command in errors. Details: [docs/windows-handoff.md](docs/windows-handoff.md).
 
-## Optional Proposed skin mask (2026-12-08)
+## SAM 3 skin mask (2026-12-08; renamed and made the default 2026-12-25)
 
-`modules/skin/proposed_mask.py` builds the skin mask's parts (`A`, `features`, `colour`, `rect`, as
+Called "Proposed" up to v0.3.0; the old mask, then "Standard", is now "Classic". Saved `proposed`/`standard` settings,
+`fetch_models --proposed` and `-ProposedMask` still work.
+
+`modules/skin/sam3_mask.py` builds the skin mask's parts (`A`, `features`, `colour`, `rect`, as
 `skin_mask.skin_mask()`) another way, ported from the skin lab's "Proposed" pipeline: BiRefNet person cut-out
 (`> 0.5`) minus non-skin from Sapiens2, gated with MediaPipe (`gated_nonskin`, confident 0.8), blob clean-up,
 upscaled and refined with the standard `_refine_crop`; features = the standard face mesh features, the whole nose from SAM 3 "nose" (0.5) on a full-resolution face crop
@@ -30,18 +36,20 @@ upscaled and refined with the standard `_refine_crop`; features = the standard f
 the lab photos and finds nothing on profiles, so it is only the fallback when SAM 3 finds no
 nose), plus SAM 3 eyes/eyebrows/lips for a subject face the mesh rejects (YuNet box, threshold 0.3, eye/brow hits over
 1000 mm2 dropped), Sapiens2's mouth, and SAM 3 "tattoo" (0.5); colour = the standard `colour_keep`. Models run on a
-copy with a 1536 px long side, load with `local_files_only` and stay resident (one image at a time). With Proposed
-chosen they load in a background thread when Skin Tools starts and when Proposed is selected (`preload()`, under
-the image lock, so a mask asked for meanwhile waits for it; `proposed_mask_status()` reports `models`:
+copy with a 1536 px long side, load with `local_files_only` and stay resident (one image at a time). With SAM 3
+chosen they load in a background thread when Skin Tools starts and when SAM 3 is selected (`preload()`, under
+the image lock, so a mask asked for meanwhile waits for it; `sam3_mask_status()` reports `models`:
 idle/loading/ready/failed); a failed preload is logged and the first mask retries.
-Global setting `skin_mask_method` (`standard` default | `proposed`), Settings & Info > skin mask; it is read in
-`finish_loaded_image` via `ui_server.generate_skin_mask()`, which falls back to the standard mask with a note
+Global setting `skin_mask_method` (`sam3` default | `classic`; never chosen and the packages missing means Classic without a note, `active_mask_method()`), Settings & Info > skin mask; it is read in
+`finish_loaded_image` via `ui_server.generate_skin_mask()`, which falls back to the Classic mask with a note
 (`mask_method`/`mask_note` in the load response, shown in Details and the Log) when the add-on or models are
-missing or the method fails. `/api/global-settings` reports `proposed_mask` availability. Caches stay apart through
-`full_mask_key`'s content digests of the parts. Optional extra `proposed-mask` (Windows only, PyTorch from the
-CUDA 13.0 index so it shares onnxruntime-gpu's CUDA 13/cuDNN 9; checked in one process),
-`fetch_models --proposed`, installer `-ProposedMask` (kept on update). Measured on the lab's 13 photos (RTX 3090):
-first photo about 20 s (model load), then 2.6-4 s per photo against 1-2.5 s for the standard mask. Licences and
+missing or the method fails. `/api/global-settings` reports `sam3_mask` availability. Caches stay apart through
+`full_mask_key`'s content digests of the parts. Extra `sam3-mask` (PyTorch from the
+CUDA 13.0 index on Windows and CUDA 13.4 on Linux, so it shares onnxruntime-gpu's CUDA 13/cuDNN 9; checked in one
+process on both). On Linux its pins hold cuBLAS at 13.8.1.7 or lower for every install (one lock),
+`fetch_models --sam3`, installer question or `-Sam3Mask`/`--sam3-mask` (kept on update; a "no" is remembered in
+`.venv/.sam3-mask-declined`). Measured on the lab's 13 photos (RTX 3090):
+first photo about 20 s (model load), then 2.6-4 s per photo against 1-2.5 s for the Classic mask. Licences and
 setup: MODELS.md.
 
 ## Subject scale figure replaces the S box and landmark editor (2026-11-21)
@@ -80,7 +88,7 @@ their pinned upstream URLs with SHA-256 checks, plus the rtmlib pose weights; no
 Linux, and starts Tools. Existing shortcuts/launcher files are never replaced. `-SourceDir`/`--source-dir`
 install from a local checkout for testing. Not yet: the first-launch check page, an uninstall script, an
 in-app Update button. The Windows installer was tested end to end and as an update into an isolated folder;
-`install.sh` ran as install and update in WSL Ubuntu on 2026-12-25, not yet on Fedora.
+`install.sh` ran as install and update in WSL Ubuntu and as a fresh install on Fedora 45 on 2026-12-25.
 
 `--browser` (Ungoogled Chromium app mode) was removed; an old `ungoogled_chromium` launcher.json key is ignored.
 Version 0.2.0 was the first tagged release, 0.3.0 (2026-12) the second; the old command aliases (`shp-photocraft-tools`,

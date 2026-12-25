@@ -102,19 +102,20 @@ Maxwell, Pascal and Volta GPUs (GTX 900/10 series).
 Without the CUDA provider the ONNX and pose helpers fall back to CPU, but full CPU-only analysis is not tested or
 supported.
 
-## Optional Proposed skin mask (BiRefNet + Sapiens2 + SAM 3, Windows)
+## SAM 3 skin mask (BiRefNet + Sapiens2 + SAM 3)
 
-An alternative way to build the skin mask, chosen in **Settings & Info > skin mask** and applied from the next
-Get Image or batch; the standard mask stays the default. It is a person cut-out (BiRefNet) minus what Sapiens2
-labels as non-skin (hair, clothing, shoes, glasses), with the standard MediaPipe segmenter as a second opinion
+The default way to build the skin mask once this add-on is installed (it was called "Proposed" up to v0.3.0). Without
+it, or with **Classic** chosen in **Settings & Info > skin mask**, Tools uses the older Classic mask. A change applies
+from the next Get Image or batch. It is a person cut-out (BiRefNet) minus what Sapiens2
+labels as non-skin (hair, clothing, shoes, glasses), with the Classic mask's MediaPipe segmenter as a second opinion
 where Sapiens2 is unsure; then the standard face features, the whole nose (SAM 3 on a crop of the face; the standard nostril detector
 only if SAM 3 finds no nose), SAM 3's eyes, eyebrows and lips for
 turned heads the face mesh rejects, Sapiens2's lips/teeth/tongue, and SAM 3 tattoos are cut out. The standard
 colour check, feature/colour toggles, feather, colour range, light range and edge protection all still apply.
 It was chosen in the skin lab (shp-skinlab) on 13 photos for lace, swimsuits, stockings and dim skin.
 
-It needs the optional `proposed-mask` extra (PyTorch 2.14 CUDA 13.0, transformers, timm, kornia, einops: about
-3-4 GB) and these models in the Hugging Face cache (about 9 GB), downloaded by each user, never shipped:
+It needs the optional `sam3-mask` extra (PyTorch with CUDA 13, transformers, timm, kornia, einops: about
+4 GB) and these models in the Hugging Face cache (about 9 GB), downloaded by each user, never shipped:
 
 | Model | Licence |
 |---|---|
@@ -122,20 +123,25 @@ It needs the optional `proposed-mask` extra (PyTorch 2.14 CUDA 13.0, transformer
 | [Sapiens2 seg 0.4b](https://huggingface.co/facebook/sapiens2-seg-0.4b) | Sapiens2 License: commercial use allowed; must not be used for surveillance, biometric processing, identifying people or inferring sensitive information; you indemnify Meta |
 | [SAM 3](https://huggingface.co/facebook/sam3) | SAM License, **gated**: accept it on Hugging Face and log in; commercial use allowed; you indemnify Meta |
 
-Windows only for now: on Linux PyTorch's CUDA 13.0 build pins the CUDA 13.0 toolkit, older than the `gpu`
-extra's libraries, which would downgrade every Linux install. Install it with the installer's `-ProposedMask`
-switch, or in a checkout:
+The installers ask whether to add it (`--sam3-mask` / `-Sam3Mask` answers in advance). In a checkout (on Linux use
+`uv` instead of `python -m uv`):
 
 ```powershell
-python -m uv sync --locked --extra gpu --extra proposed-mask
+python -m uv sync --locked --extra gpu --extra sam3-mask
 python -m uv run --no-sync hf auth login              # once, after accepting the SAM 3 licence
-python -m uv run --no-sync python -m shp_portrait_tools.fetch_models --skip-pose --proposed
+python -m uv run --no-sync python -m shp_portrait_tools.fetch_models --skip-pose --sam3
 ```
 
-The models load from the cache only (never at run time from the network). With Proposed chosen they load in the
-background as soon as Skin Tools starts, or when you select Proposed (about 25 s), so Get Image doesn't wait for them,
-and they stay loaded: about 5 GB of GPU memory. Each photo then takes about 1.5 s more than the standard mask. If the add-on or a
-model is missing, or the method fails, the standard mask is used and the reason is logged and shown in Details.
+On a computer that already has the models, for example the Windows side of a dual-boot PC, you can copy the three
+`models--*` folders from its `.cache/huggingface/hub` to `~/.cache/huggingface/hub` instead of downloading them.
+
+On Linux the add-on uses PyTorch's CUDA 13.4 build, because it shares the `nvidia-*` libraries with onnxruntime-gpu; on
+Windows PyTorch's CUDA 13.0 build brings its own. One test portrait gave practically the same mask on both.
+
+The models load from the cache only (never at run time from the network). With SAM 3 chosen they load in the
+background as soon as Skin Tools starts, or when you select SAM 3 (about 25 s), so Get Image doesn't wait for them,
+and they stay loaded: about 5 GB of GPU memory, about 7 GB while a mask is made. Each photo then takes about 1.5 s more than the Classic mask. If the add-on or a
+model is missing, or the method fails, the Classic mask is used and the reason is logged and shown in Details.
 
 ## Optional Google Pose Landmarker Full (experimental)
 

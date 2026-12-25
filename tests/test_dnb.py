@@ -30,6 +30,11 @@ PARAMS = {"S": 63, "bands": [[1.5, 40, 1, 0.5]], "strength": 1.2, "edge": 0.12, 
           "color": {"on": False}, "structure": {"protect": 0.3, "mm": 4, "thr": 0.1}, "view": "whole"}
 
 
+def setUpModule():
+    # Never load the real SAM 3 models of the computer running the tests.
+    unittest.enterModuleContext(patch.object(S, "active_mask_method", return_value="classic"))
+
+
 def synthetic_image():
     y, x = np.mgrid[:96, :128]
     luminance = np.clip(0.35 + x / 256 + 0.08 * np.sin(y / 5) * np.cos(x / 7), 0, 1).astype(np.float32)

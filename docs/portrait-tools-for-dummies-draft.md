@@ -142,9 +142,9 @@ preview. Picking a color enables Color range; it is unavailable before a color
 has been picked. Check **Mask** after changing these controls: a narrow range
 can exclude more skin than expected.
 
-**Settings & Info > skin mask** chooses how the mask is made: **Standard**, or the optional Windows add-on
-**Proposed**, which handles lace, swimsuits, turned heads and tattoos better. It applies from the next Get Image;
-see [MODELS](../MODELS.md#optional-proposed-skin-mask-birefnet--sapiens2--sam-3-windows).
+**Settings & Info > skin mask** chooses how the mask is made: **SAM 3**, the default when its add-on is
+installed, or the older **Classic**, used without it. SAM 3 handles lace, swimsuits, turned heads and
+tattoos better. A change applies from the next Get Image; see [MODELS](../MODELS.md#sam-3-skin-mask-birefnet--sapiens2--sam-3).
 
 These are shared settings. If an effect seems absent in FS, D&B or Combine,
 return here before increasing its strength.

@@ -113,18 +113,41 @@ class Dialogs:
         self.invoker.wait(show)
 
 
-def qt_ink():
-    """White logo on a dark desktop theme, black on a light one (the application palette, read at start)."""
+def desktop_scheme():
+    """The desktop's own light/dark setting: "dark", "light" or None. Asked before Qt, whose wheel reports a light
+    palette and colour scheme on GNOME even in dark mode."""
+    try:
+        result = subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
+                                capture_output=True, text=True, timeout=2)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return {"'prefer-dark'": "dark", "'prefer-light'": "light"}.get(result.stdout.strip())
+
+
+def qt_ink(tray=False):
+    """White logo on a dark desktop theme, black on a light one (read at start). GNOME's top bar is dark in both, so
+    the tray icon there is always white."""
+    if tray and "GNOME" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper().split(":"):
+        return "white"
+    scheme = desktop_scheme()
+    if scheme:
+        return "white" if scheme == "dark" else "black"
+    from qtpy.QtCore import Qt
     from qtpy.QtWidgets import QApplication
     app = QApplication.instance()
-    return "black" if app is not None and app.palette().window().color().lightness() > 128 else "white"
+    if app is None:
+        return "white"
+    reported = app.styleHints().colorScheme()
+    if reported != Qt.ColorScheme.Unknown:
+        return "white" if reported == Qt.ColorScheme.Dark else "black"
+    return "black" if app.palette().window().color().lightness() > 128 else "white"
 
 
 def qt_icon(tray=False):
     from qtpy.QtGui import QIcon, QPixmap
     from .icons import icon_image
     buffer = io.BytesIO()
-    icon_image(ink=qt_ink(), size=64 if tray else 256).save(buffer, format="PNG")
+    icon_image(ink=qt_ink(tray), size=64 if tray else 256).save(buffer, format="PNG")
     pixmap = QPixmap()
     pixmap.loadFromData(buffer.getvalue(), "PNG")
     return QIcon(pixmap)

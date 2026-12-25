@@ -19,6 +19,11 @@ from shp_portrait_tools.modules.skin import (
 )
 
 
+def setUpModule():
+    # Never load the real SAM 3 models of the computer running the tests.
+    unittest.enterModuleContext(patch.object(U, "active_mask_method", return_value="classic"))
+
+
 def landmarks():
     return [[.1 + i * .01, .2 + i * .01, .9, .8] for i in range(33)]
 
