@@ -5,7 +5,7 @@
 #
 # With options:
 #
-#   curl -LsSf https://github.com/stefhartog/shp-portrait-tools/releases/latest/download/install.sh | sh -s -- --version v0.4.0 --no-launch
+#   curl -LsSf https://github.com/stefhartog/shp-portrait-tools/releases/latest/download/install.sh | sh -s -- --version v0.4.1 --no-launch
 #
 # Run it again to update to the newest release. It:
 #   1. checks for an NVIDIA GPU with at least 8 GB of memory and a CUDA 13 driver (580 or newer);

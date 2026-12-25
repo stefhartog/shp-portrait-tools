@@ -109,7 +109,7 @@ curl -LsSf https://github.com/stefhartog/shp-portrait-tools/releases/latest/down
 
 | Option | Effect |
 | --- | --- |
-| `--version v0.4.0` | Install a specific release |
+| `--version v0.4.1` | Install a specific release |
 | `--install-dir DIR` | Install the app in another folder |
 | `--exiftool PATH` | Use this ExifTool |
 | `--no-launch` | Do not start Tools at the end |
