@@ -75,7 +75,7 @@ need validation. See [Photoshop setup and limitations](docs/photoshop.md) and th
 document. In Tools choose **PhotoCraft** as the connection; Get Image and Send Layers then use that ordinary window.
 No special launch or `launcher.json` settings are needed. Leave PhotoCraft's automation read and write folders empty,
 or set both to the same folder. This was checked live on Windows (connection and Get Image); not yet on Linux.
-Tools v0.2.0 does not have it; see [Release status](#release-status).
+It needs Tools v0.3.0 or newer.
 
 #### Older PhotoCraft versions (control server)
 
@@ -145,12 +145,6 @@ kept ([Linux details](docs/portrait-tools-fresh-linux-setup.md#6-update)). The a
 Options (a specific release, another folder, no launch at the end, and on Windows a Desktop shortcut) are listed
 at the top of [install.ps1](install.ps1) and [install.sh](install.sh). The installer never replaces an existing
 shortcut or launcher file it did not write; it says so and leaves it.
-
-### Release status
-
-The installers install the latest **release**, currently v0.2.0. This page describes `main`, which is newer. Until the
-next release, these need a [checkout](#from-a-checkout-development): the PhotoCraft connection without a special
-launch, the Proposed skin mask (`-ProposedMask`), the interface size setting and the new logo.
 
 ### Proposed skin mask (optional, Windows)
 

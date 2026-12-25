@@ -109,7 +109,7 @@ curl -LsSf https://github.com/stefhartog/shp-portrait-tools/releases/latest/down
 
 | Option | Effect |
 | --- | --- |
-| `--version v0.2.0` | Install a specific release |
+| `--version v0.3.0` | Install a specific release |
 | `--install-dir DIR` | Install the app in another folder |
 | `--exiftool PATH` | Use this ExifTool |
 | `--no-launch` | Do not start Tools at the end |
@@ -200,7 +200,7 @@ Install a native PhotoCraft (the `.rpm` from the PhotoCraft releases page on Fed
 not the Flatpak: Tools looks for PhotoCraft's settings in `~/.config/photocraft`, and the Flatpak's sandbox keeps
 them elsewhere.
 
-**PhotoCraft 0.24.1 or newer, with a Tools newer than v0.2.0:** no special launch and no `launcher.json` changes.
+**PhotoCraft 0.24.1 or newer, with Tools v0.3.0 or newer:** no special launch and no `launcher.json` changes.
 
 1. In PhotoCraft, turn on agents in **Preferences > AI Integrations**. Leave the automation read and write folders
    empty, or set both to the same folder.

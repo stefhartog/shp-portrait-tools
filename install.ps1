@@ -5,7 +5,7 @@ SHP Portrait Tools installer for Windows (current user, no administrator rights)
 
 With options (a specific release, a Desktop shortcut, no launch at the end):
 
-    & ([scriptblock]::Create((irm https://github.com/stefhartog/shp-portrait-tools/releases/latest/download/install.ps1))) -Version v0.2.0 -Desktop -NoLaunch
+    & ([scriptblock]::Create((irm https://github.com/stefhartog/shp-portrait-tools/releases/latest/download/install.ps1))) -Version v0.3.0 -Desktop -NoLaunch
 
 Run it again to update to the newest release. It:
   1. checks for an NVIDIA GPU with at least 8 GB of memory and a CUDA 13 driver (580 or newer), and WebView2;
