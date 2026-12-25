@@ -25,12 +25,14 @@
   body { display:flex; flex-direction:column; height:100vh; overflow:hidden; }
   #app { display:grid; grid-template-columns: 380px 1fr; grid-template-rows: auto minmax(0, 1fr); flex:1; min-height:0; }
   #app[hidden], #settingsView[hidden] { display:none; }
-  .tools-header { display:flex; align-items:center; padding:7px 14px 0; background:var(--panel); border-bottom:1px solid var(--line); flex:none; }
+  .tools-header { position:relative; display:flex; align-items:center; padding:7px 14px 0; background:var(--panel); flex:none; }
+  /* One line under the gaps and the unselected tabs, so it cannot split at fractional zooms; the selected tab covers it. */
+  .tools-header::after { content:""; position:absolute; inset:auto 0 0; border-top:1px solid var(--line); pointer-events:none; }
   .tools-header nav { display:flex; flex:1; min-width:0; justify-content:center; gap:3px; }
-  .tools-header [role="tab"] { position:relative; flex:0 1 260px; min-width:0; margin-bottom:-1px; padding:9px 18px; white-space:nowrap; background:var(--input); color:color-mix(in srgb, var(--dim) 70%, black); border:1px solid transparent; border-bottom-color:var(--line); border-radius:6px 6px 0 0; font-weight:600; }
+  .tools-header [role="tab"] { position:relative; flex:0 1 260px; min-width:0; padding:9px 18px; white-space:nowrap; background:var(--input); color:color-mix(in srgb, var(--dim) 70%, black); border:1px solid transparent; border-radius:6px 6px 0 0; font-weight:600; }
   .tools-header [role="tab"]:where(:not(:disabled)):hover { color:var(--text); }
-  .tools-header [role="tab"][aria-selected="true"] { isolation:isolate; background:var(--panel); color:var(--text); border-color:var(--line); border-bottom-color:var(--panel); }
-  .tools-header [role="tab"][aria-selected="true"]::before { content:""; position:absolute; inset:-2px -1px -1px; z-index:-1; pointer-events:none; background:var(--panel); border:1px solid var(--line); border-bottom-color:var(--panel); border-radius:inherit; }
+  .tools-header [role="tab"][aria-selected="true"] { z-index:1; isolation:isolate; background:var(--panel); color:var(--text); border-color:var(--line); border-bottom-color:var(--panel); }
+  .tools-header [role="tab"][aria-selected="true"]::before { content:""; position:absolute; inset:-2px -1px -1px; z-index:-1; pointer-events:none; background:var(--panel); border:1px solid var(--line); border-bottom:0; border-radius:inherit; }
   .tools-header [role="tab"]:focus-visible { outline:2px solid var(--acc); outline-offset:-4px; }
   .tools-header [role="tab"]:disabled { cursor:default; color:var(--dim); opacity:.5; pointer-events:none; }
   .tools-header [role="tab"][aria-selected="false"]:disabled { color:color-mix(in srgb, var(--dim) 50%, black); }

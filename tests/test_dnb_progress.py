@@ -1044,8 +1044,9 @@ const document={createElement:()=>{const img={decode:async()=>{}};pending.push(i
                 if button_id and button_id[1].startswith("preset"):
                     self.assertIsNone(classes, "Preset buttons must retain their styling")
             self.assertEqual(workflow, expected)
-        self.assertIn("border-bottom-color:var(--workspace)", css)
-        self.assertIn(".tab { margin-bottom:-1px;", css)
+        # One line under the image tabs: overlapping borders split at fractional zooms.
+        self.assertIn(".pane-header::after { content:\"\"; position:absolute; inset:auto 0 0; border-top:1px solid var(--line);", css)
+        self.assertNotIn("margin-bottom:-1px", css)
         self.assertIn("flex-wrap:wrap-reverse;", css)
         self.assertNotIn("box-shadow:0 1px 0 var(--workspace)", css)
         for page_package in ("modules.skin.ui",):
