@@ -42,7 +42,9 @@ and before anything that needs `sudo` (which needs a real terminal). Check what 
 
 1. ~~Updating with a changed `launcher.json`~~: fixed on 2026-12-25. `install_desktop.py` keeps the existing file and
    changes only model/ExifTool paths given to it; v0.2.0 still refuses.
-2. **First recorded run of `install.sh`** on the Fedora machine, as a new install and as an update.
+2. **Run `install.sh` on the Fedora machine**, as a new install and as an update. Run in WSL Ubuntu on 2026-12-25 (v0.2.0,
+   then 0.3.0 over it, scratch home): worked, services and CUDA sessions included; the Qt window was not testable there
+   (`libnspr4` missing). WSL's mirrored networking drops connections to closed ports, so test inside `unshare -rn`.
 3. **PhotoCraft agent connection** (0.24.1+, see HANDOFF) on Linux: the code covers `~/.config/photocraft` and the XDG
    Documents folder, but only Windows was checked live.
 4. **Live check of the tray's Reload, Force Restart and Quit** on Linux (covered by `test_desktop_host`

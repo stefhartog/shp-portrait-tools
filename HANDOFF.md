@@ -80,7 +80,7 @@ their pinned upstream URLs with SHA-256 checks, plus the rtmlib pose weights; no
 Linux, and starts Tools. Existing shortcuts/launcher files are never replaced. `-SourceDir`/`--source-dir`
 install from a local checkout for testing. Not yet: the first-launch check page, an uninstall script, an
 in-app Update button. The Windows installer was tested end to end and as an update into an isolated folder;
-`install.sh` is syntax-checked only until it runs on the Linux machine.
+`install.sh` ran as install and update in WSL Ubuntu on 2026-12-25, not yet on Fedora.
 
 `--browser` (Ungoogled Chromium app mode) was removed; an old `ungoogled_chromium` launcher.json key is ignored.
 Version 0.2.0 was the first tagged release, 0.3.0 (2026-12) the second; the old command aliases (`shp-photocraft-tools`,

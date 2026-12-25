@@ -9,8 +9,10 @@ What has and has not been tried on Linux:
 
 - The app itself (window, tray, file pickers, Get Image from PhotoCraft) was checked live on Fedora on
   21 November 2026, installed from a checkout.
-- The one-command installer has **no recorded run on a real Linux machine yet**. If it fails, use
-  [Install from a checkout](#5-alternative-install-from-a-checkout) and report the message.
+- The installer was run on 25 December 2026 on Ubuntu under Windows (WSL): a v0.2.0 install, then an update to
+  v0.3.0. Tools' services started and used the GPU; the desktop window could not be tested there. It has **not been run
+  on Fedora yet**. If it fails, use [Install from a checkout](#5-alternative-install-from-a-checkout) and report the
+  message.
 
 **AI Fill** (Crop & Expand, Patch Fill) is a separate app with its own setup:
 [SHP AI Fill](https://github.com/stefhartog/shp-ai-fill). The optional **Proposed skin mask** is Windows-only.
@@ -232,6 +234,7 @@ has not been re-checked with the current desktop window. Leave it out of a fresh
 | "Refusing to overwrite" another file | Usually an older or second install's launcher. Rename the named file, for example by adding `.bak`, and run it again. |
 | `xdg-user-dir` or Desktop folder error | Install `xdg-user-dirs`. If Desktop resolves to your home folder, run `scripts/install_desktop.py` yourself with `--desktop-dir` and another absolute folder. |
 | "Desktop window runtime unavailable" | Run the installer again (checkout: `uv sync --locked --extra gpu`). Meanwhile start `"$HOME/.local/bin/shp-photocraft-tools" --no-browser` and open `http://127.0.0.1:18760/`; a plain browser cannot open local files. |
+| "Missing Linux desktop dependency: libnspr4.so" | Install it: `sudo dnf install nss nspr` (Debian/Ubuntu: `sudo apt install libnss3 libnspr4`). Desktop installs normally have it. |
 | No tray icon | Enable the AppIndicator extension (step 3), then log out and in. |
 | Port already in use | Another Tools may still be running; quit it from its tray. |
 | PhotoCraft is not found | Check that agents are on in PhotoCraft and a document is open, and see the version note in step 8. |
