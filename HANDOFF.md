@@ -1,6 +1,6 @@
 # SHP Portrait Tools handoff
 
-Current reproducible implementation. The dated sections at the top (2026-11-21) are current; the
+Current reproducible implementation. The dated sections at the top (2026-11-21 and later) are current; the
 sections from "Scope, ownership and activation" on were written for **2026-11-10** and are kept as
 history where the dated sections changed them. This file describes completed Tools code, not
 incidental experiments or planned features.
@@ -8,8 +8,7 @@ Use [README.md](README.md) for operation/setup, [MODELS.md](MODELS.md) for exter
 and nodes, and [PROVENANCE.md](PROVENANCE.md) for the migration sources.
 `docs/source/` is deliberately frozen historical context, not current installation guidance.
 The [Windows port handoff](docs/windows-handoff.md) records Windows status: Skin Tools,
-the pywebview/pystray desktop host and the Photoshop 28.0 connector preview are implemented;
-AI Fill/ComfyUI is Linux-only. Unverified items are listed there and in
+the pywebview/pystray desktop host and the Photoshop 28.0 connector preview are implemented. Unverified items are listed there and in
 [docs/photoshop.md](docs/photoshop.md).
 
 ## PhotoCraft agent connection (2026-12-11)
@@ -229,7 +228,8 @@ Tools did not create. If any entry is in use the move is undone and the old fold
 
 ---
 
-> **Before 2026-11-21.** The sections below describe the app as of 2026-11-10. Where they mention the
+> **Before 2026-11-21.** The sections below describe the app as of 2026-11-10. Where they mention
+> in-app selectors for pose backend, output format, mask placement or precache (no longer in the UI), the
 > Tools shell (its tabs, iframe, `postMessage` and the `/dnb/` or `/skin/` proxy routes), AI Fill/`crop`/
 > ComfyUI, the module ID `dnb`, the `shp-photocraft-*` package/commands/folders, prompt-based native
 > pickers, the PhotoCraft launch button, the "source editor" choice, the flattened Send Result to an

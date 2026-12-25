@@ -1,5 +1,8 @@
 # SHP Portrait Tools — 77-second showcase
 
+> **Older script.** The 1:01–1:11 segment and the closing line show AI Fill, which is now the separate
+> [SHP AI Fill](https://github.com/stefhartog/shp-ai-fill) app. Leave them out for a video of the current Portrait Tools.
+
 **Direction:** Fast, confident, presenter-led tech showcase. Clean cuts, tight UI close-ups, no jokes. Target runtime: 77 seconds; visual cues are not spoken.
 
 | Time | Spoken narration | Picture / on-screen cues |

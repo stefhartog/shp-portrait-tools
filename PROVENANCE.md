@@ -28,8 +28,7 @@ asserted here. Model/dependency licensing and model-source notices remain in MOD
 
 ## Subsequent Tools development
 
-The consolidated service now exposes Skin Mask, FS + Skintone, D&B and Combine beside
-the independent Crop module. Shared masks/settings/transport are local package resources;
+The service exposes Skin Mask, FS & Tone, Dodge & Burn and Combine; the Crop module left with AI Fill. Shared masks/settings/transport are local package resources;
 Combine calls the existing FS and D&B engines rather than importing an external project.
 The original repositories and frozen notes describe migration inputs, not current UI,
 output topology, activation or deployment. Root README/HANDOFF are the current references.

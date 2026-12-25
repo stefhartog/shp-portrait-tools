@@ -49,14 +49,13 @@ the current settings to those stored components, including tone and structure
 when enabled. Indented durations are part of their parent total; reusing a
 cached mask does not repeat those calculations.
 
-The independent **Skin Mask backend** setting defaults to CPU. Experimental
-CUDA accelerates guided edge refinement and sharpening for each full-resolution
+The Skin Mask backend is chosen at start: CUDA when available, else CPU (Settings & Info shows
+which). CUDA accelerates guided edge refinement and sharpening for each full-resolution
 Load/Get segmentation crop and applies feathering, selected colour range,
 luminance, tone and structure protection in the full-resolution final-mask
 cache. Wide feathering uses the requested Gaussian radius in bounded CUDA passes.
 Stored components are combined on CPU. ONNX provider selection, feature and
-colour masks at Load/Get, and preview code are unchanged. Reload the same image
-after restarting Tools to compare modes. Calculation timings identify CUDA
+colour masks at Load/Get, and preview code are unchanged. Calculation timings identify CUDA
 and any CPU fallback; small mask variations are possible.
 
 With enough free RAM, background Color/Detail separation can run while the

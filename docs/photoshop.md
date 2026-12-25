@@ -5,7 +5,7 @@
 For where Photoshop capture and Send fit into the rest of the backend, see the
 [Skin Tools developer guide](skin-tools-architecture.md).
 
-This branch implements a local UXP connector and a separate Skin Tools editor adapter.
+This repository has a local UXP connector and a separate Skin Tools editor adapter.
 The user confirmed live image capture and layer sending with version 0.1.3.
 Version 0.1.6's experimental native Hue Color Lookup failed in Photoshop with
 `The command "Set" is not currently available`. Version 0.1.7 reached verification
@@ -120,6 +120,9 @@ restart Photoshop.
   raw lossless binary tiles for editable layers. Processing math is shared and unchanged.
 
 ## Development setup and pairing
+
+To just use the connector, install the CCX ([below](#packaging-and-non-developer-installation)), then follow steps 4-6
+here to choose the profile and pair. Steps 1-3 are for development.
 
 This checkout has connector 0.1.15 source: 0.1.14 with new panel icons. They are the app logo (aperture with a
 portrait, 2026-12-08; the 0.1.15 CCX was repackaged with it the same day)

@@ -25,8 +25,8 @@ needed, since automatic detection can miss or include areas.
 - **FS & Tone** — smooth skin texture and adjust skin tone while retaining detail.
 - **Dodge & Burn** — work with editable tonal bands and masks.
 - **Combine** — mix frequency-separation and dodge-and-burn results, including local batches (Standalone).
-- **Settings & Info** — connection (Photoshop, PhotoCraft or Standalone), theme, Photoshop pairing and
-  diagnostics.
+- **Settings & Info** — connection (Photoshop, PhotoCraft or Standalone), theme, interface size, skin-mask method,
+  Photoshop pairing and diagnostics.
 
 The skin tools share a source image, analysis and mask settings.
 
@@ -71,8 +71,16 @@ need validation. See [Photoshop setup and limitations](docs/photoshop.md) and th
 
 ### PhotoCraft connection
 
-Tools talks to a running PhotoCraft through PhotoCraft's control server. PhotoCraft must be started with
-it on, either with `--control <port> --control-token-file <file> --automation-read-root <dir>
+**PhotoCraft 0.24.1 or newer:** turn on agents in PhotoCraft's **Preferences > AI Integrations** and open your
+document. In Tools choose **PhotoCraft** as the connection; Get Image and Send Layers then use that ordinary window.
+No special launch or `launcher.json` settings are needed. Leave PhotoCraft's automation read and write folders empty,
+or set both to the same folder. This was checked live on Windows (connection and Get Image); not yet on Linux.
+Tools v0.2.0 does not have it; see [Release status](#release-status).
+
+#### Older PhotoCraft versions (control server)
+
+Tools uses this route when no open PhotoCraft window accepts agents. PhotoCraft must be started with its
+control server on, either with `--control <port> --control-token-file <file> --automation-read-root <dir>
 --automation-write-root <dir>` or the matching `PHOTOCRAFT_CONTROL_PORT`, `PHOTOCRAFT_CONTROL_TOKEN_FILE`,
 `PHOTOCRAFT_AUTOMATION_READ_ROOT` and `PHOTOCRAFT_AUTOMATION_WRITE_ROOT` environment variables (on Linux,
 for example, in `~/.config/environment.d/`, so app-menu launches get them too). PhotoCraft creates the
@@ -102,10 +110,12 @@ token is accepted).
 ## Requirements
 
 - **Windows 10/11 or Linux** (64-bit).
-- **An NVIDIA GPU with at least 8 GB of memory** and a current driver (**580 or newer**, for CUDA 13).
-  The installer checks both. It does not install the graphics driver.
-- **Windows:** the Edge WebView2 Runtime (built into Windows 11). **Linux:** nothing else; the window and
-  tray come from the Python environment. GNOME needs the AppIndicator extension to show the tray icon.
+- **An NVIDIA GPU with at least 8 GB of memory**, RTX 20 series or newer, and a current driver (**580 or newer**).
+  CUDA 13 no longer supports the GTX 900/10 series. The installer checks the memory and driver version, not the
+  series, and does not install the graphics driver.
+- **Windows:** the Edge WebView2 Runtime (built into Windows 11). **Linux:** `curl`, `tar`
+  and `xdg-user-dirs`; the window and tray come from the Python environment. GNOME needs the AppIndicator extension
+  to show the tray icon.
 - **Optional:** PhotoCraft or a licensed Photoshop for editor integration; ExifTool and Perl for Sony
   autofocus-point subject selection.
 
@@ -122,22 +132,35 @@ locked dependencies, downloads and verifies the models from their original sourc
 irm https://github.com/stefhartog/shp-portrait-tools/releases/latest/download/install.ps1 | iex
 ```
 
-**Linux:**
+**Linux** (on Fedora, first follow the [Linux guide](docs/portrait-tools-fresh-linux-setup.md) for the NVIDIA driver
+and tray):
 
 ```sh
 curl -LsSf https://github.com/stefhartog/shp-portrait-tools/releases/latest/download/install.sh | sh
 ```
 
-Run the same command again to **update**; settings, presets and models are kept. The app is installed in
+To **update**, choose **Quit Tools** in the tray menu and run the same command again; settings, presets and models are
+kept. On Linux, an update may end by refusing to overwrite a `launcher.json` you changed; the app is updated anyway
+([details](docs/portrait-tools-fresh-linux-setup.md#6-update)). The app is installed in
 `%LOCALAPPDATA%\Programs\shp-portrait-tools` (Windows) or `~/.local/share/shp-portrait-tools-app` (Linux).
 Options (a specific release, another folder, no launch at the end, and on Windows a Desktop shortcut) are listed
 at the top of [install.ps1](install.ps1) and [install.sh](install.sh). The installer never replaces an existing
 shortcut or launcher file it did not write; it says so and leaves it.
 
+### Release status
+
+The installers install the latest **release**, currently v0.2.0. This page describes `main`, which is newer. Until the
+next release, these need a [checkout](#from-a-checkout-development): the PhotoCraft connection without a special
+launch, the Proposed skin mask (`-ProposedMask`), the interface size setting and the new logo.
+
+### Proposed skin mask (optional, Windows)
+
 Optional on Windows: `-ProposedMask` adds an alternative skin mask (BiRefNet + Sapiens2 + SAM 3) that handles lace,
 swimsuits, stockings, turned heads and tattoos better. It needs about 12 GB more disk, about 5 GB of GPU memory, a
 Hugging Face login for the gated SAM 3, and accepting two Meta licences; see
 [MODELS.md](MODELS.md#optional-proposed-skin-mask-birefnet--sapiens2--sam-3-windows).
+
+### Manual steps and older installs
 
 Still manual: the NVIDIA driver, and for Photoshop the connector `.ccx` plus pairing
 ([Photoshop setup](docs/photoshop.md)).
@@ -160,7 +183,8 @@ Then on Linux `uv run --no-sync python scripts/install_desktop.py --models
 "$HOME/.local/share/shp-portrait-tools/skin/models"` and start `~/.local/bin/shp-photocraft-tools`; on Windows
 `uv run --no-sync shp-portrait-tools --init-config`, then `uv run --no-sync shp-portrait-tools` (see the
 [Windows notes](docs/windows-handoff.md)). The `gpu` extra supplies CUDA/cuDNN user-space libraries, not the
-driver. If an older environment had both OpenCV wheels, repair `cv2` once with
+driver. To update a checkout, quit Tools, then run `git pull --ff-only` and repeat the `uv sync` and `fetch_models`
+commands. If an older environment had both OpenCV wheels, repair `cv2` once with
 `uv sync --locked --extra gpu --reinstall-package opencv-contrib-python`; the lock deliberately replaces
 rtmlib's `opencv-python` with the contrib wheel.
 
@@ -176,8 +200,9 @@ Open the local address printed at startup. It needs the same GPU, dependencies a
 
 ## Guides
 
-- [Fresh Linux setup](docs/portrait-tools-fresh-linux-setup.md) — step-by-step installation.
+- [Linux (Fedora) install and update](docs/portrait-tools-fresh-linux-setup.md) — driver, tray, install, update, fixes.
+- [Photoshop connector](docs/photoshop.md) — installation, pairing and limitations (Windows).
 - [Model requirements](MODELS.md) — model files and licenses.
-- [Detailed feature notes](docs/portrait-tools-for-dummies-draft.md) — controls and workflows.
+- [User guide](docs/portrait-tools-for-dummies-draft.md) — controls and workflows.
 - [Skin Tools developer guide](docs/skin-tools-architecture.md) — module boundaries, request flows, and focused tests.
 - [Source provenance](PROVENANCE.md) — upstream project and model references.

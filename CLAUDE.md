@@ -32,6 +32,7 @@ Never rename the Photoshop connector ID `shp.skin-tools.connector`, or anything 
 Key docs (read the relevant one before non-trivial changes):
 - `docs/skin-tools-architecture.md` — Skin Tools module boundaries, request flow, lock ordering, focused test selectors
 - `HANDOFF.md` — current-state behavior contracts for the whole app (lifecycle, pose backends, etc.)
+- `docs/portrait-tools-fresh-linux-setup.md` — the user-facing Linux (Fedora) install and update guide; keep it in step with `install.sh`
 - `docs/linux-todo.md` — Linux desktop status (Qt host done 2026-11-21) and the remaining Linux follow-ups
 - `docs/windows-handoff.md` — Windows port status, what is and isn't verified
 - `docs/photoshop.md` — Photoshop connector wire protocol and live-validation notes
@@ -127,8 +128,7 @@ launcher.py ─► supervisor.py (port 18760: status page at /, health/status/co
   revision guards and leases. `owned_process.py` / `windows_process.py`: identity-pinned child processes
   (Windows children run under `pythonw.exe` to avoid console windows).
 - `shared/platform_paths.py`: per-OS data/model/config locations; overridable with `SKIN_DATA`,
-  `SKIN_MODELS`, `SHP_TOOLS_DATA`. `launcher.py` and `supervisor.py` import `fcntl`, so those don't import
-  on Windows.
+  `SKIN_MODELS`, `SHP_TOOLS_DATA`.
 - `shared/local_output.py` (+ `local_output_windows.py`, `winfs.py`): exclusive, never-overwrite numbered
   output files; Windows path pins folders via handles.
 - Skin Tools (`modules/skin/`): `ui_server.py` wires routes; `image_session.py` owns the published source and

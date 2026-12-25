@@ -69,6 +69,13 @@ smoke-tested), and that killing the desktop host leaves the supervisor until its
 (pre-existing behaviour; it was still running after ~50 s).
 # Windows port handoff
 
+> **Reading guide (2026-12-25).** Windows is fully supported for Skin Tools: installer, desktop window, tray,
+> PhotoCraft and the Photoshop connector. Current sections: [Windows desktop host](#windows-desktop-host-pywebview--pystray)
+> and [Windows PhotoCraft connection](#windows-photocraft-connection). "Baseline and scope", "Windows port status",
+> "Reusable code and concrete blockers", "Browser-first validation sequence" and "Fresh Copilot session kickoff" are
+> the November 2026 port record: do not follow their steps or treat their blockers as open. To install, use the
+> [README](../README.md#install).
+
 ## Baseline and scope
 
 Reviewed **2026-11-16** against published `main` in
@@ -82,7 +89,7 @@ Read [README](../README.md), [HANDOFF](../HANDOFF.md) and [MODELS](../MODELS.md)
 Older handoff/setup documents still contain historical repository names and machine
 paths; use the repository above and configure paths locally.
 
-**Full Windows support is not implemented.** The Skin Tools (`dnb`) standalone
+**At the time of the first port, full Windows support was not implemented.** The Skin Tools (`dnb`) standalone
 service and WebUI have been ported; see [Windows port status](#windows-port-status-skin-tools-standalone)
 for what was verified. The rest of this page keeps the original Linux-era analysis, and
 the table below describes the baseline before the port unless marked otherwise. The previous handoff's 118 passing
@@ -344,8 +351,8 @@ Windows ACL. Do not use the Linux Flatpak verification settings on Windows.
 When a `photocraft` connection is saved in `launcher.json` by Windows setup, the
 normal Tools launcher passes its port, token-file path, exchange and read root to
 both modules. Existing explicit `SHP_PC_*` and module-specific overrides take
-precedence. Get Image fetches from the controlled PhotoCraft window when connected;
-when PhotoCraft is unavailable it offers the desktop's local-file picker instead.
+precedence. Get Image fetches from the connected PhotoCraft window and reports an error
+when there is none; local files need the Standalone connection.
 After updating launcher code, exit Tools completely and reopen it to replace the
 running supervisor and modules; a window refresh alone does not update their settings.
 
@@ -372,12 +379,9 @@ and module-specific overrides take precedence, as do `PHOTOCRAFT_BIN` and
 integration; merely updating configuration does not update an older checkout.
 Quit Tools from its tray and reopen it once after changing configuration or code;
 an already-running supervisor retains its old environment. PhotoCraft is not
-started automatically: use the **PhotoCraft** button in Skin Tools. It authenticates
-and reuses a controlled desktop listener, or starts a separate controlled window.
-It refuses an untrusted listener instead of starting another on an occupied port.
-Open the document in that controlled window; Get Image and Send Layers do not attach
-to the ordinary already-running editor. If connection fails, the button reports
-the error. A running editor is never stopped by this action.
+started automatically, and Skin Tools has no launch button any more (`/api/pc/launch` remains for tests): start the
+controlled window with the command below. Get Image and Send Layers on this route do not attach to an ordinary
+PhotoCraft window. A running editor is never stopped by Tools.
 
 For a first isolated setup, run the following in PowerShell from this checkout. It
 creates a **new** private directory, refusing to alter an existing directory or token.

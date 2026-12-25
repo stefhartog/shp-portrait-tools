@@ -1,9 +1,10 @@
 # External models and processing dependencies
 
-**No model weights are bundled.** `uv sync` installs Python dependencies, not the manual
-D&B models. The desktop installer only validates/references existing
-files; it does not fetch them. rtmlib is the exception: it downloads pose weights lazily on
-first D&B analysis. Starting an HTTP UI or running synthetic tests does not download weights.
+**No model weights are bundled.** `uv sync` installs Python dependencies, not models. The installers and
+`python -m shp_portrait_tools.fetch_models` download and verify the three ONNX files and prefetch the pose weights
+from their original sources. `scripts/install_desktop.py` only checks that the three files exist. If the pose weights
+are missing, rtmlib downloads them on the first analysis. Opening the app or running synthetic tests does not
+download weights.
 
 **Skin Tools** tabs Skin Mask, FS & Tone, Dodge & Burn and Combine share this same
 source analysis and model set. Crop & Expand and Patch Fill are now the separate
@@ -96,9 +97,10 @@ checksums for these archives are recorded here. On a trusted download machine, r
 `sha256sum` of the resulting ONNX files and compare after transfer (integrity of that copy,
 not independent proof of upstream authenticity). Do not infer a full checksum from a filename.
 
-D&B's GPU libraries come from `uv sync --locked --extra gpu`, plus a compatible NVIDIA driver.
-Some ONNX helpers can fall back to CPU; the pose helper explicitly selects CUDA, so full
-CPU-only analysis is not a supported fresh-install guarantee.
+D&B's GPU libraries come from `uv sync --locked --extra gpu`, plus an NVIDIA driver 580 or newer. CUDA 13 dropped
+Maxwell, Pascal and Volta GPUs (GTX 900/10 series).
+Without the CUDA provider the ONNX and pose helpers fall back to CPU, but full CPU-only analysis is not tested or
+supported.
 
 ## Optional Proposed skin mask (BiRefNet + Sapiens2 + SAM 3, Windows)
 
@@ -176,12 +178,20 @@ or inference. Google's linked BlazePose model card states Apache-2.0 for the wei
 the archive itself has no embedded licence. Runtime redistribution carries additional
 third-party obligations and is not approved by this experimental integration.
 
-In Settings & Info > Pose analysis backend, choose Google, enter the full
-`.../bin/python` path and model path, and save. Settings persist under `pose` in global
-`settings.json` (`backend`, `python`, `model`), outside presets. Only the next source
-analysis/batch uses the choice; existing loaded work is unchanged.
+Settings & Info shows the pose backend but no longer lets you choose it. Quit Tools and set `pose` in the global
+`settings.json` (`~/.config/shp-portrait-tools/` on Linux), keeping the other entries:
+
+```json
+"pose": {
+  "backend": "google-full",
+  "python": "/home/you/.local/share/shp-google-pose-runtime/bin/python",
+  "model": "/home/you/models/pose_landmarker_full.task"
+}
+```
+
+It is not part of presets. It applies from the next source analysis or batch.
 CPU IMAGE mode, two-person cap, 33-to-17 mapping, missing whole-body cues and
-confidence limitations are described in README. The three independent ONNX files
+confidence limitations are described in [HANDOFF](HANDOFF.md). The three independent ONNX files
 above remain required; this does not replace face/iris/skin inference.
 
 MediaPipe's actual wheel NOTICE discloses metrics transmission and developer consent
@@ -214,8 +224,8 @@ and belongs in a dedicated `opencv-zoo/` folder under `SKIN_MODELS` (default
 
 Tools verifies both exact sizes and hashes before use. It never downloads or
 changes model files. If `SKIN_MODELS` is customized, use its `opencv-zoo/`
-subdirectory or select another absolute model-directory path in Settings & Info.
-An empty model-directory field defaults to that location. This pair does not
+subdirectory or set another absolute folder as `model`.
+An empty `model` defaults to that location. This pair does not
 replace the separate face detector/landmark and skin-segmentation ONNX files.
 
 The adapter follows the pinned wrappers' 224-square detector normalization,
@@ -238,8 +248,8 @@ attribution and the license are retained in
 [`licenses/opencv_zoo/`](licenses/opencv_zoo/NOTICE.md). Exact original
 detector variant and conversion-tool versions remain unresolved.
 
-Select **OpenCV Zoo MediaPipe (experimental, CPU)** in Settings & Info >
-Pose analysis backend. Save validates the model pair; the setting applies only
+Set `"pose": {"backend": "opencv-zoo", "python": "", "model": ""}` in the global `settings.json` as
+described above for Google. The model pair is checked when it is used; the setting applies only
 to the next Get/load or batch start, not a source already analyzed. Errors are
 explicit and do not silently fall back. Switching back to rtmlib needs no model
 path and restores the existing default behavior.
