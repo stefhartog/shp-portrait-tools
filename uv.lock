@@ -3117,7 +3117,7 @@ wheels = [
 
 [[package]]
 name = "shp-portrait-tools"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "." }
 dependencies = [
     { name = "numpy" },
@@ -3134,7 +3134,6 @@ dependencies = [
 [package.optional-dependencies]
 gpu = [
     { name = "nvidia-cublas", version = "13.8.1.7", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'linux'" },
-    { name = "nvidia-cublas", version = "13.8.2.12", source = { registry = "https://pypi.org/simple" }, marker = "python_version < '0'" },
     { name = "nvidia-cublas", version = "13.10.0.20", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'win32'" },
     { name = "nvidia-cuda-runtime" },
     { name = "nvidia-cudnn-cu13", version = "9.28.0.42", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },

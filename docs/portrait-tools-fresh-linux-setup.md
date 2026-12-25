@@ -109,16 +109,16 @@ curl -LsSf https://github.com/stefhartog/shp-portrait-tools/releases/latest/down
 
 | Option | Effect |
 | --- | --- |
-| `--version v0.3.0` | Install a specific release |
+| `--version v0.4.0` | Install a specific release |
 | `--install-dir DIR` | Install the app in another folder |
 | `--exiftool PATH` | Use this ExifTool |
 | `--no-launch` | Do not start Tools at the end |
-| `--sam3-mask`, `--no-sam3-mask` | Add or skip the [SAM 3 skin mask](#sam-3-skin-mask-recommended) without asking (newer than v0.3.0) |
-| `--no-photocraft` | Do not change PhotoCraft's settings (see [step 8](#8-optional-connect-photocraft); newer than v0.3.0) |
+| `--sam3-mask`, `--no-sam3-mask` | Add or skip the [SAM 3 skin mask](#sam-3-skin-mask-recommended) without asking (v0.4.0 or newer) |
+| `--no-photocraft` | Do not change PhotoCraft's settings (see [step 8](#8-optional-connect-photocraft); v0.4.0 or newer) |
 
 ### SAM 3 skin mask (recommended)
 
-Installers newer than v0.3.0 ask whether to add it. It finds skin much better than the Classic mask: lace, swimsuits,
+Installers from v0.4.0 on ask whether to add it. It finds skin much better than the Classic mask: lace, swimsuits,
 turned heads and tattoos. It needs about 12 GB more disk space and a GPU with 12 GB of memory or more (advised). Before
 you start:
 
@@ -218,7 +218,7 @@ them elsewhere.
 **PhotoCraft 0.24.1 or newer, with Tools v0.3.0 or newer:** no special launch and no `launcher.json` changes.
 
 1. **Let PhotoCraft accept agents.** A fresh PhotoCraft does not, and its Preferences cannot turn it on. The Tools
-   installer does this if PhotoCraft has been started once and is closed (installers newer than v0.3.0). Otherwise
+   installer does this if PhotoCraft has been started once and is closed (installers from v0.4.0 on). Otherwise
    quit PhotoCraft and run:
 
    ```sh

@@ -76,8 +76,8 @@ as the connection in Tools; Get Image and Send Layers then use that ordinary win
 `launcher.json` settings are needed.
 
 PhotoCraft must accept agents first, and a **fresh PhotoCraft does not**: it saves `connectAgents = false`, which its
-Preferences cannot change (ticking "Allow Agent Control" or setting a Control Port is not enough). Installers newer
-than v0.3.0 turn it on, with a backup of PhotoCraft's `config.toml`; skip that with `--no-photocraft` (Linux) or
+Preferences cannot change (ticking "Allow Agent Control" or setting a Control Port is not enough). Installers from
+v0.4.0 on turn it on, with a backup of PhotoCraft's `config.toml`; skip that with `--no-photocraft` (Linux) or
 `-NoPhotoCraft` (Windows). If you installed PhotoCraft later, reset its preferences, or it was open during the
 install, **quit PhotoCraft** and run:
 
@@ -174,7 +174,7 @@ Tools uses without it. It needs about 12 GB more disk, a GPU with 12 GB of memor
 [MODELS.md](MODELS.md#sam-3-skin-mask-birefnet--sapiens2--sam-3).
 
 To answer in advance, or to add it later, run the installer with `--sam3-mask` (Linux) or `-Sam3Mask` (Windows);
-`--no-sam3-mask` / `-NoSam3Mask` skips the question. Updates keep your answer. These options are newer than v0.3.0.
+`--no-sam3-mask` / `-NoSam3Mask` skips the question. Updates keep your answer. These options need v0.4.0 or newer.
 
 ### Manual steps and older installs
 

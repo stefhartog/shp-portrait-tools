@@ -91,7 +91,7 @@ in-app Update button. The Windows installer was tested end to end and as an upda
 `install.sh` ran as install and update in WSL Ubuntu and as a fresh install on Fedora 45 on 2026-12-25.
 
 `--browser` (Ungoogled Chromium app mode) was removed; an old `ungoogled_chromium` launcher.json key is ignored.
-Version 0.2.0 was the first tagged release, 0.3.0 (2026-12) the second; the old command aliases (`shp-photocraft-tools`,
+Version 0.2.0 was the first tagged release, 0.3.0 (2026-12) the second, 0.4.0 (2026-12-25) a pre-release until checked on Fedora; the old command aliases (`shp-photocraft-tools`,
 `shp-photocraft-dnb`, `shpdnb`) are still in it and can go after it.
 
 ## Linux Qt desktop host (2026-11-21)
