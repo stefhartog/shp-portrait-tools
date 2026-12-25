@@ -140,8 +140,7 @@ curl -LsSf https://github.com/stefhartog/shp-portrait-tools/releases/latest/down
 ```
 
 To **update**, choose **Quit Tools** in the tray menu and run the same command again; settings, presets and models are
-kept. On Linux, an update may end by refusing to overwrite a `launcher.json` you changed; the app is updated anyway
-([details](docs/portrait-tools-fresh-linux-setup.md#6-update)). The app is installed in
+kept ([Linux details](docs/portrait-tools-fresh-linux-setup.md#6-update)). The app is installed in
 `%LOCALAPPDATA%\Programs\shp-portrait-tools` (Windows) or `~/.local/share/shp-portrait-tools-app` (Linux).
 Options (a specific release, another folder, no launch at the end, and on Windows a Desktop shortcut) are listed
 at the top of [install.ps1](install.ps1) and [install.sh](install.sh). The installer never replaces an existing

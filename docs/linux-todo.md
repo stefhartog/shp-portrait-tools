@@ -18,7 +18,7 @@ and before anything that needs `sudo` (which needs a real terminal). Check what 
   under `~/.local/share`, `~/.config` and `~/.local/state` first and copy the models across; the launcher and
   installer migrate the old folders only when the new ones do not exist.
 - An older install's launcher files stop the installer with "Refusing to overwrite an existing different file". With
-  the user's OK, rename the named file to `<file>.bak-YYYYMMDD` and run it again. Not for `launcher.json`: see item 1.
+  the user's OK, rename the named file to `<file>.bak-YYYYMMDD` and run it again. `launcher.json` is kept.
 - Test the installer from a checkout with `sh install.sh --source-dir <checkout> --install-dir <scratch> --no-launch`.
   It still writes the real launcher files and settings folders, so also point `HOME` and the `XDG_*` folders at scratch.
 - Tests: `uv run --no-sync python tests/run.py`; compare with "Tests" below.
@@ -40,10 +40,8 @@ and before anything that needs `sudo` (which needs a real terminal). Check what 
 
 ## Still open
 
-1. **Updating with a changed `launcher.json`.** `install_desktop.py` compares the whole file with a fresh default, so a
-   `photocraft` section, ExifTool given only at first install, or the tray's Load on startup makes every
-   later update end with "Refusing to overwrite" and no launch. The app is already updated and nothing is lost, but
-   the installer should keep an existing valid file, as `install.ps1` does.
+1. ~~Updating with a changed `launcher.json`~~: fixed on 2026-12-25. `install_desktop.py` keeps the existing file and
+   changes only model/ExifTool paths given to it; v0.2.0 still refuses.
 2. **First recorded run of `install.sh`** on the Fedora machine, as a new install and as an update.
 3. **PhotoCraft agent connection** (0.24.1+, see HANDOFF) on Linux: the code covers `~/.config/photocraft` and the XDG
    Documents folder, but only Windows was checked live.

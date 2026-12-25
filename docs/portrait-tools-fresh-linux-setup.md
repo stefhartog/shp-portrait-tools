@@ -159,7 +159,7 @@ First save or send your work and choose **Quit Tools** in the tray menu. Closing
 curl -LsSf https://github.com/stefhartog/shp-portrait-tools/releases/latest/download/install.sh | sh
 ```
 
-If you used `--install-dir` or `--exiftool`, give the same options again.
+If you used `--install-dir`, give it again.
 
 **Installed from a checkout:**
 
@@ -175,10 +175,10 @@ Then start Tools again. The launcher already points to this folder, so it needs 
 Settings, presets and models are kept either way. Which release the installer last installed is written in
 `~/.local/share/shp-portrait-tools-app/.shp-portrait-tools-install`.
 
-**"Refusing to overwrite an existing different file: …/launcher.json"** at the end of an update is expected if that
-file was changed after installation: a `photocraft` section, ExifTool, or the tray's **Load on startup**. The app
-itself has been updated by then and your file is left alone. The installer only skips starting Tools, so start it
-from the app menu. Do not delete `launcher.json` to get past the message; it holds your settings.
+Your `launcher.json` (PhotoCraft connection, ExifTool, **Load on startup**) is kept too. Only the **v0.2.0** installer
+stops on a changed one, with "Refusing to overwrite an existing different file". The app itself has been updated by then
+and your file is left alone, so just start Tools from the app menu. Do not delete `launcher.json`; it holds your
+settings.
 
 ## 7. Try one picture
 
@@ -227,7 +227,8 @@ has not been re-checked with the current desktop window. Leave it out of a fresh
 | The driver is too old, or the GPU has under 8 GB | Update the driver. A smaller card is not supported. |
 | `uv: command not found` | Open a new terminal; uv is in `~/.local/bin`. |
 | "SHP Portrait Tools is running from …" | Choose **Quit Tools** in the tray menu, then run the installer again. |
-| "Refusing to overwrite …/launcher.json" | See [Update](#6-update). |
+| "Refusing to overwrite …/launcher.json" (v0.2.0 only) | See [Update](#6-update). |
+| "…/launcher.json is not valid JSON" | Correct the file, often a missing or extra comma, and run it again. |
 | "Refusing to overwrite" another file | Usually an older or second install's launcher. Rename the named file, for example by adding `.bak`, and run it again. |
 | `xdg-user-dir` or Desktop folder error | Install `xdg-user-dirs`. If Desktop resolves to your home folder, run `scripts/install_desktop.py` yourself with `--desktop-dir` and another absolute folder. |
 | "Desktop window runtime unavailable" | Run the installer again (checkout: `uv sync --locked --extra gpu`). Meanwhile start `"$HOME/.local/bin/shp-photocraft-tools" --no-browser` and open `http://127.0.0.1:18760/`; a plain browser cannot open local files. |

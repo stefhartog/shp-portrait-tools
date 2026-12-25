@@ -224,11 +224,37 @@ class LauncherTests(unittest.TestCase):
         newer = subprocess.run(command, env=env, text=True, capture_output=True, timeout=30)
         self.assertEqual(newer.returncode, 0, newer.stderr)
         self.assertEqual(icon.read_text(), (repository / "desktop" / "shp-photocraft-tools.svg").read_text())
+        # A launcher.json changed since the install (PhotoCraft connection, startup) is kept as it is.
+        edited = json.dumps({**json.loads(Path(paths["config"]).read_text()), "startup": {"skin": False},
+                             "photocraft": {"port": 29766}}) + "\n"
+        Path(paths["config"]).write_text(edited)
+        update = subprocess.run(command, env=env, text=True, capture_output=True, timeout=30)
+        self.assertEqual(update.returncode, 0, update.stderr)
+        self.assertEqual(Path(paths["config"]).read_text(), edited)
         Path(paths["launcher"]).write_text("user-edited wrapper")
         third = subprocess.run(command, env=env, text=True, capture_output=True, timeout=30)
         self.assertNotEqual(third.returncode, 0)
         self.assertIn("Refusing to overwrite", third.stderr)
         self.assertEqual(Path(paths["launcher"]).read_text(), "user-edited wrapper")
+
+    def test_desktop_install_config_keeps_existing_settings(self):
+        script = Path(__file__).resolve().parent.parent / "scripts/install_desktop.py"
+        build = runpy.run_path(str(script))["desktop_config"]
+        path, models = self.root / "installed.json", self.models.resolve()
+        exiftool, other = (self.root / "exiftool").resolve(), (self.root / "other-models").resolve()
+        self.assertEqual(json.loads(build(path, models)), {"models": str(models), "ports": {"skin": 18765}})
+        existing = {"models": str(models), "ports": {"skin": 18999}, "exiftool": str(exiftool),
+                    "startup": {"skin": False}, "photocraft": {"port": 29766}}
+        text = json.dumps(existing)  # not this installer's formatting: unchanged settings keep the text itself
+        path.write_text(text)
+        self.assertEqual(build(path, models), text)
+        self.assertEqual(build(path, models, exiftool), text)
+        self.assertEqual(json.loads(build(path, other)), {**existing, "models": str(other)})
+        for broken in ("{not json", "[]"):
+            path.write_text(broken)
+            with self.assertRaisesRegex(ValueError, "installed.json"):
+                build(path, models)
+            self.assertEqual(path.read_text(), broken)
 
     @unittest.skipIf(sys.platform == "win32", "Linux-only (XDG desktop install)")
     def test_display_refresh_retains_launch_identity_and_custom_fields(self):

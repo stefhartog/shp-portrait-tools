@@ -137,7 +137,8 @@ step "Installing Python 3.13 and dependencies (first run downloads a few GB)"
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/shp-portrait-tools/launcher.json"
 MODELS="${XDG_DATA_HOME:-$HOME/.local/share}/shp-portrait-tools/skin/models"
 if [ -f "$CONFIG" ]; then
-    configured=$("$INSTALL_DIR/.venv/bin/python" -c 'import json,sys; print(json.load(open(sys.argv[1])).get("models") or "")' "$CONFIG")
+    configured=$("$INSTALL_DIR/.venv/bin/python" -c 'import json,sys; print(json.load(open(sys.argv[1])).get("models") or "")' "$CONFIG" 2>/dev/null) ||
+        fail "$CONFIG is not valid JSON. Correct it (often a missing or extra comma) and run this again."
     [ -n "$configured" ] && MODELS="$configured"
 fi
 step "Downloading and verifying models"

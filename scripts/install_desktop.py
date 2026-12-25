@@ -52,6 +52,29 @@ def refresh_display_metadata(paths):
     return list(updates)
 
 
+def desktop_config(path, models, exiftool=None):
+    """launcher.json's text: a new default, or the existing file with only this run's model/ExifTool paths applied, so
+    an update keeps the PhotoCraft connection, startup choice and ports. Unchanged settings keep the file's own text."""
+    if not path.exists():
+        config = {"models": str(models), "ports": {"skin": 18765}}
+        if exiftool:
+            config["exiftool"] = str(exiftool)
+        return json.dumps(config, indent=2) + "\n"
+    text = path.read_text()
+    try:
+        config = json.loads(text)
+    except ValueError as error:
+        raise ValueError(f"{path} is not valid JSON ({error}); correct it and run this again") from error
+    if not isinstance(config, dict):
+        raise ValueError(f"{path} must hold a JSON object; correct it and run this again")
+    changed = False
+    for key, value in (("models", models), ("exiftool", exiftool)):
+        current = config.get(key)
+        if value and not (isinstance(current, str) and Path(current).expanduser().resolve() == value):
+            config[key], changed = str(value), True
+    return json.dumps(config, indent=2) + "\n" if changed else text
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--models", type=Path, help="existing ONNX model directory (read-only; not copied)")
@@ -103,20 +126,22 @@ def main():
         desktop = Path(result.stdout.strip())
     if not desktop.is_absolute() or desktop == home:
         parser.error("A distinct absolute desktop folder is required (use --desktop-dir)")
-    config = {"models": str(models), "ports": {"skin": 18765}}
-    if args.exiftool:
-        config["exiftool"] = str(args.exiftool.resolve())
+    try:
+        config = desktop_config(config_path, models, args.exiftool.resolve() if args.exiftool else None)
+    except ValueError as error:
+        parser.error(str(error))
     wrapper = ("#!/bin/sh\n# Managed by SHP PhotoCraft Tools scripts/install_desktop.py\n"
                f"exec {shlex.quote(str(python))} -m shp_portrait_tools.launcher "
                f"--config {shlex.quote(str(config_path))} \"$@\"\n")
     quoted_launcher = '"' + str(launcher).replace("\\", "\\\\").replace('"', '\\"').replace("`", "\\`").replace("$", "\\$").replace("%", "%%") + '"'
     entry = (ROOT / "desktop" / f"{NAME}.desktop.in").read_text().replace("@LAUNCHER@", quoted_launcher)
-    files = {launcher: wrapper, config_path: json.dumps(config, indent=2) + "\n",
+    files = {launcher: wrapper, config_path: config,
              application: entry, desktop / f"{NAME}.desktop": entry, icon: (ROOT / "desktop" / f"{NAME}.svg").read_text()}
     files[icon.with_name(f"{NAME}-tray.svg")] = (ROOT / "desktop" / f"{NAME}-tray.svg").read_text()
-    # The two icons are only ever written by this installer, so a new logo replaces them; every other file that
-    # differs (a user-edited wrapper, config or launcher) still stops the install.
-    replaceable = {icon, icon.with_name(f"{NAME}-tray.svg")}
+    # The two icons are only ever written by this installer, so a new logo replaces them, and launcher.json already
+    # carries the existing settings (desktop_config). Any other file that differs (a user-edited wrapper or launcher)
+    # still stops the install.
+    replaceable = {icon, icon.with_name(f"{NAME}-tray.svg"), config_path}
     for path, content in files.items():
         if path not in replaceable and path.exists() and path.read_text() != content:
             parser.error(f"Refusing to overwrite an existing different file: {path}. Review/remove that specific new-tools file to reinstall.")
